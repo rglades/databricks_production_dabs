@@ -1,12 +1,20 @@
+# Databricks notebook source
 """Task 02 — Silver Spark ETL: Clean, deduplicate, and enrich Bronze NYC Taxi trips into Silver Delta."""
 
 from __future__ import annotations
 
-import argparse
+from pathlib import Path
+import sys
+
+# Import shared `dab_common` directly from the Unity Catalog Volume (or local `common/` in unit tests)
+_COMMON_VOLUME_ROOT = "/Volumes/workspace/default/common"
+if Path(_COMMON_VOLUME_ROOT, "dab_common").is_dir() and _COMMON_VOLUME_ROOT not in sys.path:
+    sys.path.insert(0, _COMMON_VOLUME_ROOT)
+
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
-from common.orchestration import create_task_context, write_delta_table
+from dab_common.orchestration import create_task_context, write_delta_table
 
 
 def transform_bronze_to_silver(bronze_df: DataFrame) -> DataFrame:
@@ -47,25 +55,25 @@ def transform_bronze_to_silver(bronze_df: DataFrame) -> DataFrame:
     )
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="02_transform_silver: Transform Bronze trips into Silver.")
-    parser.add_argument("--catalog", default="workspace")
-    parser.add_argument("--bronze-schema", default="bronze")
-    parser.add_argument("--silver-schema", default="silver")
-    parser.add_argument("--bundle-env", default="dev")
-    return parser.parse_args()
-
-
 def main() -> None:
-    args = parse_args()
-    bronze_table = f"{args.catalog}.{args.bronze_schema}.nyc_taxi_trips"
-    silver_table = f"{args.catalog}.{args.silver_schema}.nyc_taxi_trips"
+    dbutils.widgets.text("catalog", "workspace")
+    dbutils.widgets.text("bronze_schema", "bronze")
+    dbutils.widgets.text("silver_schema", "silver")
+    dbutils.widgets.text("bundle_env", "dev")
+
+    catalog = dbutils.widgets.get("catalog")
+    bronze_schema = dbutils.widgets.get("bronze_schema")
+    silver_schema = dbutils.widgets.get("silver_schema")
+    bundle_env = dbutils.widgets.get("bundle_env")
+
+    bronze_table = f"{catalog}.{bronze_schema}.nyc_taxi_trips"
+    silver_table = f"{catalog}.{silver_schema}.nyc_taxi_trips"
 
     ctx = create_task_context(
         job_name="nyc_taxi_pipeline_job",
         task_name="02_transform_silver",
-        environment=args.bundle_env,
-        catalog=args.catalog,
+        environment=bundle_env,
+        catalog=catalog,
     )
     ctx.logger.banner(
         title="Clean & Enrich Bronze Trips into Silver",

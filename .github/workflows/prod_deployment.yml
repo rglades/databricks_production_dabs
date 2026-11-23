@@ -1,26 +1,74 @@
-name: Prod DAB Deployment
+name: Prod Tag Release Deployment
 
 on:
   push:
-    branches: [main]
-    paths:
-      - "dabs/**"
-      - "common/**"
-      - ".github/workflows/prod_deployment.yml"
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       bundles:
         description: 'JSON array of DAB bundle names under dabs/ to deploy to prod'
         required: false
         default: '["nyc_taxi_analytics"]'
+      volume_path:
+        description: "Base Unity Catalog Volume URI for common assets (init_scripts/ and dab_common/)"
+        required: false
+        default: "dbfs:/Volumes/workspace/default/common"
 
 env:
   DATABRICKS_HOST: ${{ vars.DATABRICKS_PROD_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
   DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_PROD_TOKEN }}
+  BASE_VOLUME_PATH: ${{ github.event.inputs.volume_path || vars.COMMON_VOLUME_PATH || 'dbfs:/Volumes/workspace/default/common' }}
 
 jobs:
+  deploy-common-assets:
+    name: Deploy Init Scripts & dab_common to Prod Volume
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+
+      - name: Validate init script syntax
+        run: |
+          for script in common/init_scripts/*.sh; do
+            echo "Checking syntax of $script..."
+            bash -n "$script"
+          done
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Ensure Unity Catalog Volume exists
+        run: |
+          VOLUME_STRIPPED="${BASE_VOLUME_PATH#dbfs:/Volumes/}"
+          CATALOG="$(echo "$VOLUME_STRIPPED" | cut -d'/' -f1)"
+          SCHEMA="$(echo "$VOLUME_STRIPPED" | cut -d'/' -f2)"
+          VOLUME="$(echo "$VOLUME_STRIPPED" | cut -d'/' -f3)"
+          databricks volumes read "${CATALOG}.${SCHEMA}.${VOLUME}" >/dev/null 2>&1 || \
+            databricks volumes create "$CATALOG" "$SCHEMA" "$VOLUME" MANAGED --comment "Managed volume for shared init scripts, PyPI wheels, and dab_common"
+
+      - name: Deploy init scripts to Volume
+        run: |
+          INIT_SCRIPTS_DEST="${BASE_VOLUME_PATH%/}/init_scripts"
+          databricks fs mkdirs "$INIT_SCRIPTS_DEST" || true
+          for script in common/init_scripts/*.sh; do
+            FILENAME="$(basename "$script")"
+            echo "Uploading $script -> ${INIT_SCRIPTS_DEST}/${FILENAME}"
+            databricks fs cp "$script" "${INIT_SCRIPTS_DEST}/${FILENAME}" --overwrite
+          done
+
+      - name: Deploy common/dab_common modules to Volume
+        run: |
+          DAB_COMMON_DEST="${BASE_VOLUME_PATH%/}/dab_common"
+          databricks fs mkdirs "$DAB_COMMON_DEST" || true
+          echo "Uploading common/dab_common -> $DAB_COMMON_DEST"
+          databricks fs cp common/dab_common "$DAB_COMMON_DEST" --recursive --overwrite
+          databricks fs ls "$DAB_COMMON_DEST"
+
   deploy-prod-dabs:
     name: Deploy DABs to Prod (${{ matrix.bundle }})
+    needs: deploy-common-assets
     runs-on: ubuntu-latest
     environment: production
     strategy:
@@ -29,7 +77,7 @@ jobs:
         # List of DAB bundles under dabs/ to validate and deploy to the prod workspace
         bundle: ${{ fromJson(github.event.inputs.bundles || '["nyc_taxi_analytics"]') }}
     steps:
-      - name: Checkout repository
+      - name: Checkout release tag
         uses: actions/checkout@v4
 
       - name: Setup Databricks CLI

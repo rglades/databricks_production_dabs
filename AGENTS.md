@@ -28,9 +28,7 @@ databricks_production_dabs/
 │       └── init_script_deployment.yml  # Deploys init scripts in common/init_scripts/ to Unity Catalog Volumes
 ├── common/
 │   ├── init_scripts/                   # Cluster init_pypi.sh deployed to /Volumes/workspace/default/common/init_scripts
-│   ├── logging/                        # Clean structured job logging (banners, step timers)
-│   ├── orchestration/                  # Shared Spark job orchestration, TaskContext, and Delta writers
-│   └── testing/                        # Common test runner helpers and schema/DAB assertions
+│   └── dab_common/                     # Shared orchestration/, logging/, testing/ deployed to /Volumes/workspace/default/common/dab_common
 ├── dabs/
 │   └── nyc_taxi_analytics/             # Example production Spark ETL DAB (01_ingest_bronze, 02_transform_silver, 03_aggregate_gold)
 ├── AGENTS.md                           # Universal agent entry point (Antigravity, Codex, Cursor)

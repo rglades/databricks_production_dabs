@@ -1,6 +1,6 @@
 """Common testing assertions, schema checks, and mock fixtures for DAB unit tests."""
 
-from common.testing.test_runner import (
+from dab_common.testing.test_runner import (
     MockDataFrame,
     assert_positive_threshold,
     assert_valid_dab_job_tasks,

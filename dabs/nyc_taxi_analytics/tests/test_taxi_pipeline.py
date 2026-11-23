@@ -1,15 +1,15 @@
-"""Unit tests for nyc_taxi_analytics DAB configuration and common orchestration/logging/testing modules."""
+"""Unit tests for nyc_taxi_analytics DAB configuration and common/dab_common modules."""
 
 from pathlib import Path
 import sys
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "common"))
 
-from common.logging import JobLogger
-from common.orchestration import build_audit_metadata, create_task_context
-from common.testing import (
+from dab_common.logging import JobLogger
+from dab_common.orchestration import build_audit_metadata, create_task_context
+from dab_common.testing import (
     assert_positive_threshold,
     assert_valid_dab_job_tasks,
     validate_required_columns,
@@ -27,7 +27,7 @@ def test_databricks_bundle_yaml_structure():
     assert config["targets"]["dev"]["workspace"]["host"] == "https://dbc-feeaafba-d526.cloud.databricks.com/"
 
 
-def test_numbered_job_tasks_and_pypi_config():
+def test_numbered_job_tasks_and_environment_config():
     job_file = REPO_ROOT / "dabs" / "nyc_taxi_analytics" / "resources" / "nyc_taxi_job.yml"
     assert job_file.exists()
     job_cfg = yaml.safe_load(job_file.read_text())
@@ -40,17 +40,16 @@ def test_numbered_job_tasks_and_pypi_config():
     ]
     assert_valid_dab_job_tasks(job, expected_tasks)
 
-    python_files = [t["spark_python_task"]["python_file"] for t in job["tasks"]]
-    assert python_files == [
+    notebook_paths = [t["notebook_task"]["notebook_path"] for t in job["tasks"]]
+    assert notebook_paths == [
         "../src/01_ingest_bronze.py",
         "../src/02_transform_silver.py",
         "../src/03_aggregate_gold.py",
     ]
 
-    cluster = job["job_clusters"][0]["new_cluster"]
-    assert "PYPI" in cluster["spark_env_vars"]
-    init_destinations = [s["volumes"]["destination"] for s in cluster["init_scripts"]]
-    assert init_destinations == ["/Volumes/workspace/default/common/init_scripts/init_pypi.sh"]
+    env_spec = job["environments"][0]["spec"]
+    assert "--find-links /Volumes/workspace/default/common/pypi" in env_spec["dependencies"]
+    assert "pydantic==2.8.2" in env_spec["dependencies"]
 
 
 def test_common_orchestration_and_logging(capsys):

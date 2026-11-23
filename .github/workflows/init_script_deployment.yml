@@ -1,4 +1,4 @@
-name: Init Script Deployment
+name: Common Assets & Init Script Deployment
 
 on:
   push:
@@ -17,13 +17,13 @@ on:
           - dev
           - prod
       volume_path:
-        description: "Base Unity Catalog Volume URI for common assets (init_scripts/ and pypi/)"
+        description: "Base Unity Catalog Volume URI for common assets (init_scripts/ and dab_common/)"
         required: false
         default: "dbfs:/Volumes/workspace/default/common"
 
 jobs:
-  deploy-init-scripts:
-    name: Validate & Upload Init Scripts and Common Wheel to Unity Catalog Volume
+  deploy-common-assets:
+    name: Validate & Upload Init Scripts and dab_common to Unity Catalog Volume
     runs-on: ubuntu-latest
     environment: ${{ github.event.inputs.target_env == 'prod' && 'production' || (github.ref == 'refs/heads/main' && 'production' || 'development') }}
     env:
@@ -41,12 +41,6 @@ jobs:
             bash -n "$script"
           done
 
-      - name: Build wheel for shared common package into /tmp/dist
-        run: |
-          python3 -m pip install --upgrade pip build wheel
-          python3 -m build --wheel common/ --outdir /tmp/dist/
-          ls -la /tmp/dist/
-
       - name: Setup Databricks CLI
         uses: databricks/setup-cli@main
 
@@ -58,15 +52,15 @@ jobs:
           VOLUME="$(echo "$VOLUME_STRIPPED" | cut -d'/' -f3)"
           echo "Ensuring Unity Catalog Volume ${CATALOG}.${SCHEMA}.${VOLUME} exists..."
           databricks volumes read "${CATALOG}.${SCHEMA}.${VOLUME}" >/dev/null 2>&1 || \
-            databricks volumes create "$CATALOG" "$SCHEMA" "$VOLUME" MANAGED --comment "Managed volume for shared init scripts and PyPI wheels"
+            databricks volumes create "$CATALOG" "$SCHEMA" "$VOLUME" MANAGED --comment "Managed volume for shared init scripts, PyPI wheels, and dab_common"
 
-      - name: Deploy init scripts and shared wheel to Databricks Volume
+      - name: Deploy init scripts and dab_common to Databricks Volume
         run: |
           INIT_SCRIPTS_DEST="${BASE_VOLUME_PATH%/}/init_scripts"
-          PYPI_DEST="${BASE_VOLUME_PATH%/}/pypi"
+          DAB_COMMON_DEST="${BASE_VOLUME_PATH%/}/dab_common"
 
           databricks fs mkdirs "$INIT_SCRIPTS_DEST" || true
-          databricks fs mkdirs "$PYPI_DEST" || true
+          databricks fs mkdirs "$DAB_COMMON_DEST" || true
 
           for script in common/init_scripts/*.sh; do
             FILENAME="$(basename "$script")"
@@ -75,12 +69,9 @@ jobs:
             databricks fs cp "$script" "$DEST" --overwrite
           done
 
-          for whl in /tmp/dist/*.whl; do
-            WHL_NAME="$(basename "$whl")"
-            echo "Uploading wheel $whl -> ${PYPI_DEST}/${WHL_NAME}"
-            databricks fs cp "$whl" "${PYPI_DEST}/${WHL_NAME}" --overwrite
-          done
+          echo "Uploading common/dab_common -> $DAB_COMMON_DEST"
+          databricks fs cp common/dab_common "$DAB_COMMON_DEST" --recursive --overwrite
 
-          echo "Listing deployed files in $INIT_SCRIPTS_DEST and $PYPI_DEST:"
+          echo "Listing deployed files in $INIT_SCRIPTS_DEST and $DAB_COMMON_DEST:"
           databricks fs ls "$INIT_SCRIPTS_DEST"
-          databricks fs ls "$PYPI_DEST"
+          databricks fs ls "$DAB_COMMON_DEST"

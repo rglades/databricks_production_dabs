@@ -21,9 +21,9 @@ on:
         default: '["nyc_taxi_analytics"]'
 
 env:
-  # Default Free Edition / Dev Workspace URL (override via GitHub Variables/Secrets as needed)
   DATABRICKS_HOST: ${{ vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
   DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_DEV_TOKEN }}
+  BASE_VOLUME_PATH: ${{ vars.COMMON_VOLUME_PATH || 'dbfs:/Volumes/workspace/default/common' }}
 
 jobs:
   unit-tests:
@@ -41,7 +41,7 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest pytest-cov ruff
+          pip install pytest pytest-cov ruff pyyaml
 
       - name: Lint code with Ruff
         run: ruff check common/ dabs/
@@ -49,15 +49,37 @@ jobs:
       - name: Execute Pytest suite
         run: pytest common/ dabs/ -v
 
+  deploy-dev-common:
+    name: Deploy Init Scripts & dab_common to Dev Volume
+    needs: unit-tests
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: development
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Upload init scripts and dab_common to Dev Volume
+        run: |
+          databricks fs mkdirs "${BASE_VOLUME_PATH%/}/init_scripts" || true
+          databricks fs mkdirs "${BASE_VOLUME_PATH%/}/dab_common" || true
+          for script in common/init_scripts/*.sh; do
+            databricks fs cp "$script" "${BASE_VOLUME_PATH%/}/init_scripts/$(basename "$script")" --overwrite
+          done
+          databricks fs cp common/dab_common "${BASE_VOLUME_PATH%/}/dab_common" --recursive --overwrite
+
   deploy-dev-dabs:
     name: Deploy DABs to Dev (${{ matrix.bundle }})
-    needs: unit-tests
+    needs: [unit-tests, deploy-dev-common]
+    if: always() && needs.unit-tests.result == 'success' && (github.event_name == 'pull_request' || needs.deploy-dev-common.result == 'success')
     runs-on: ubuntu-latest
     environment: development
     strategy:
       fail-fast: false
       matrix:
-        # List of DAB bundles under dabs/ to validate and deploy to the dev workspace
         bundle: ${{ fromJson(github.event.inputs.bundles || '["nyc_taxi_analytics"]') }}
     steps:
       - name: Checkout repository

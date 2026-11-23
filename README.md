@@ -35,13 +35,13 @@ databricks_production_dabs/
 ├── common/
 │   ├── init_scripts/
 │   │   └── init_pypi.sh                # Installs /Volumes/workspace/default/common/pypi/*.whl first, falls back to public PyPI
-│   ├── logging/
-│   │   └── job_logger.py               # Clean structured banners, timestamps, and step timers for job output
-│   ├── orchestration/
-│   │   └── runner.py                   # TaskContext, Spark session bootstrap, audit metadata, and Delta writer
-│   ├── testing/
-│   │   └── test_runner.py              # Shared unit test assertions, schema validators, and mock helpers
-│   └── pyproject.toml                  # Builds common into dab_common wheel uploaded to UC Volume
+│   └── dab_common/                     # Shared Python modules deployed to /Volumes/workspace/default/common/dab_common/
+│       ├── logging/
+│       │   └── job_logger.py           # Clean structured banners, timestamps, and step timers for job output
+│       ├── orchestration/
+│       │   └── runner.py               # TaskContext, Spark session bootstrap, audit metadata, and Delta writer
+│       └── testing/
+│           └── test_runner.py          # Shared unit test assertions, schema validators, and mock helpers
 ├── dabs/
 │   └── nyc_taxi_analytics/             # Example Spark ETL DAB using public NYC Taxi data (samples.nyctaxi.trips)
 │       ├── databricks.yml              # DAB manifest targeting dev & prod

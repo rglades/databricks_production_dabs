@@ -4,9 +4,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Iterable, Sequence
 
-from common.logging.job_logger import JobLogger
+from dab_common.logging.job_logger import JobLogger
+
+
+def validate_required_columns(actual_columns: Iterable[str], required_columns: Sequence[str]) -> list[str]:
+    """Verify all required_columns are present in actual_columns, raising ValueError if any are missing."""
+    actual_set = set(actual_columns)
+    missing = [col for col in required_columns if col not in actual_set]
+    if missing:
+        raise ValueError(f"DataFrame is missing required columns: {missing}")
+    return []
 
 
 @dataclass(frozen=True)

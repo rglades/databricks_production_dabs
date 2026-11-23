@@ -37,5 +37,7 @@ def assert_valid_dab_job_tasks(job_dict: dict[str, Any], expected_task_keys: Seq
     if actual_keys != list(expected_task_keys):
         raise AssertionError(f"Expected task keys {list(expected_task_keys)}, got {actual_keys}")
     for task in tasks:
-        if "spark_python_task" not in task:
-            raise AssertionError(f"Task '{task.get('task_key')}' must define a 'spark_python_task'")
+        if "spark_python_task" not in task and "notebook_task" not in task:
+            raise AssertionError(
+                f"Task '{task.get('task_key')}' must define a 'spark_python_task' or 'notebook_task'"
+            )

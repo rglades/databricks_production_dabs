@@ -1,13 +1,25 @@
+# Databricks notebook source
 """Task 01 — Bronze Spark ETL: Ingest public NYC Taxi trips (samples.nyctaxi.trips) into Bronze Delta."""
 
 from __future__ import annotations
 
-import argparse
+from pathlib import Path
+import sys
+
+# Import shared `dab_common` directly from the Unity Catalog Volume (or local `common/` in unit tests)
+_COMMON_VOLUME_ROOT = "/Volumes/workspace/default/common"
+if Path(_COMMON_VOLUME_ROOT, "dab_common").is_dir() and _COMMON_VOLUME_ROOT not in sys.path:
+    sys.path.insert(0, _COMMON_VOLUME_ROOT)
+
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
-from common.orchestration import build_audit_metadata, create_task_context, write_delta_table
-from common.testing import validate_required_columns
+from dab_common.orchestration import (
+    build_audit_metadata,
+    create_task_context,
+    validate_required_columns,
+    write_delta_table,
+)
 
 REQUIRED_COLUMNS = [
     "tpep_pickup_datetime",
@@ -38,36 +50,36 @@ def build_bronze_dataframe(raw_df: DataFrame, bundle_env: str, source_table: str
     )
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="01_ingest_bronze: Ingest raw NYC taxi trips into Bronze.")
-    parser.add_argument("--catalog", default="workspace")
-    parser.add_argument("--bronze-schema", default="bronze")
-    parser.add_argument("--source-table", default="samples.nyctaxi.trips")
-    parser.add_argument("--bundle-env", default="dev")
-    return parser.parse_args()
-
-
 def main() -> None:
-    args = parse_args()
-    target_bronze_table = f"{args.catalog}.{args.bronze_schema}.nyc_taxi_trips"
+    dbutils.widgets.text("catalog", "workspace")
+    dbutils.widgets.text("bronze_schema", "bronze")
+    dbutils.widgets.text("source_table", "samples.nyctaxi.trips")
+    dbutils.widgets.text("bundle_env", "dev")
+
+    catalog = dbutils.widgets.get("catalog")
+    bronze_schema = dbutils.widgets.get("bronze_schema")
+    source_table = dbutils.widgets.get("source_table")
+    bundle_env = dbutils.widgets.get("bundle_env")
+
+    target_bronze_table = f"{catalog}.{bronze_schema}.nyc_taxi_trips"
 
     ctx = create_task_context(
         job_name="nyc_taxi_pipeline_job",
         task_name="01_ingest_bronze",
-        environment=args.bundle_env,
-        catalog=args.catalog,
+        environment=bundle_env,
+        catalog=catalog,
     )
     ctx.logger.banner(
         title="Ingest Public NYC Taxi Trips into Bronze",
         metadata={
-            "Source Table": args.source_table,
+            "Source Table": source_table,
             "Target Bronze Table": target_bronze_table,
         },
     )
 
-    with ctx.logger.step(f"Read source table {args.source_table} and validate schema"):
-        raw_df = ctx.spark.read.table(args.source_table)
-        bronze_df = build_bronze_dataframe(raw_df, args.bundle_env, args.source_table)
+    with ctx.logger.step(f"Read source table {source_table} and validate schema"):
+        raw_df = ctx.spark.read.table(source_table)
+        bronze_df = build_bronze_dataframe(raw_df, bundle_env, source_table)
 
     write_delta_table(ctx, bronze_df, target_bronze_table, mode="overwrite")
     ctx.logger.info(f"Bronze ingestion finished: {target_bronze_table}")
