@@ -1,8 +1,6 @@
 [tool.ruff]
 line-length = 120
 target-version = "py311"
-
-[tool.ruff.lint]
 # Databricks runtime injects `dbutils` and `spark` as globals in notebooks
 builtins = ["dbutils", "spark"]
 
