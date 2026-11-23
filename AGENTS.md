@@ -66,10 +66,9 @@ databricks_production_dabs/
      3. **Security Reviewer** (`Security` — secrets, PII/PUI, Unity Catalog grants, injection)
      4. **Cost Impact Reviewer** (`Cost Impact` — monthly DBU/storage estimation and calculation formula)
    - Aggregate their findings into the strict report layout defined in `.agents/skills/pr/SKILL.md` with `Model Used for Review: Gemini Argon 4`.
-4. **Publish Review as a GitHub PR Comment**:
-   - Upload the review automatically as the authenticated user via `gh` CLI under the PR description.
-   - If a previous automated review comment exists on the PR, **hide (minimize)** the old comment via the GitHub GraphQL API (`minimizeComment`) before posting the new comment.
-   - If any **Blockers** (🔴) are identified, warn the user before merging/publishing the PR.
+4. **Blocker Gate & Publish Review as a GitHub PR Comment**:
+   - **If any Blockers (🔴) are identified, STOP — do NOT push the branch or create/update the PR.** Display the full formatted review in chat so the blockers can be fixed first.
+   - Only when **zero Blockers** are found: push the branch, create/update the PR using `.agents/templates/pr_description.md`, hide (`minimizeComment`) any previous automated review comment, post the new review comment via `gh` CLI, print the exact same review in chat, and verify GitHub Actions CI checks (`gh pr checks`).
 
 ---
 

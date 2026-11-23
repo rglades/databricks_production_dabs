@@ -98,7 +98,11 @@ The rendered file `/tmp/pr_review_comment.md` MUST be used verbatim for **both**
 
 ---
 
-### Step 4: Push Branch, Ensure PR Exists (Follow Template), Post Comment, & Output Exact Review in Chat
+### Step 4: Blocker Gate -> Push Branch, Create PR, Post Comment, & Output Exact Review in Chat
+
+> **CRITICAL BLOCKER GATE**:
+> - **If ANY 🔴 Blockers are identified**: **STOP immediately.** Do **NOT** run `git push`, do **NOT** create or update the PR on GitHub, and do **NOT** post a PR comment. Print the full rendered review from `/tmp/pr_review_comment.md` directly in chat, highlight the 🔴 Blockers, and ask the user whether to fix them before re-running `/pr`.
+> - **Only when ZERO 🔴 Blockers are found (`🟢 None`)**, proceed with steps 1–4 below:
 
 1. Push the committed branch to `origin` (`git push -u origin HEAD`).
 2. If no open PR exists for the current branch, format the PR body using [.agents/templates/pr_description.md](../../templates/pr_description.md) (`Problem`, `Solution`, `Changes`, `Validation` table) and create it with `gh pr create`.

@@ -6,6 +6,7 @@
   1. A user asks to run a PR review, code review, or branch review.
   2. A user asks you to push to a PR, open a PR, or update an existing PR.
 - **Pre-Step**: The `pr` skill must always invoke the `commit` skill first so uncommitted changes are committed with Conventional Commit labels before diffing against `main`.
+- **Blocker Gate**: If the `pr` skill's 4-subagent review identifies any 🔴 **Blockers**, the agent must **not** push the branch or publish/update the PR — print the full review in chat and wait for the blockers to be resolved.
 - **Diff Target**: Always make sure local `main` is updated from `origin/main` first, and evaluate only the diff against `main` (`git diff main...HEAD`).
 
 ## 2. Pull Request Description Template
