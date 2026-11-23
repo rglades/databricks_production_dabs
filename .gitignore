@@ -1,0 +1,16 @@
+# Python / Wheel build artifacts (wheels belong in Databricks UC Volume, not git)
+*.whl
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Databricks Asset Bundle local state
+.databricks/
+
+# OS / IDE files
+.DS_Store
+.env

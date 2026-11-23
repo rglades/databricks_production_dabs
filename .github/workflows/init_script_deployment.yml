@@ -1,0 +1,86 @@
+name: Init Script Deployment
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "common/**"
+      - ".github/workflows/init_script_deployment.yml"
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: "Target environment (dev or prod)"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - prod
+      volume_path:
+        description: "Base Unity Catalog Volume URI for common assets (init_scripts/ and pypi/)"
+        required: false
+        default: "dbfs:/Volumes/workspace/default/common"
+
+jobs:
+  deploy-init-scripts:
+    name: Validate & Upload Init Scripts and Common Wheel to Unity Catalog Volume
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.target_env == 'prod' && 'production' || (github.ref == 'refs/heads/main' && 'production' || 'development') }}
+    env:
+      DATABRICKS_HOST: ${{ (github.ref == 'refs/heads/main' || github.event.inputs.target_env == 'prod') && (vars.DATABRICKS_PROD_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/') || (vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/') }}
+      DATABRICKS_TOKEN: ${{ (github.ref == 'refs/heads/main' || github.event.inputs.target_env == 'prod') && secrets.DATABRICKS_PROD_TOKEN || secrets.DATABRICKS_DEV_TOKEN }}
+      BASE_VOLUME_PATH: ${{ github.event.inputs.volume_path || vars.COMMON_VOLUME_PATH || 'dbfs:/Volumes/workspace/default/common' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate shell script syntax
+        run: |
+          for script in common/init_scripts/*.sh; do
+            echo "Checking syntax of $script..."
+            bash -n "$script"
+          done
+
+      - name: Build wheel for shared common package into /tmp/dist
+        run: |
+          python3 -m pip install --upgrade pip build wheel
+          python3 -m build --wheel common/ --outdir /tmp/dist/
+          ls -la /tmp/dist/
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Ensure Unity Catalog Volume exists
+        run: |
+          VOLUME_STRIPPED="${BASE_VOLUME_PATH#dbfs:/Volumes/}"
+          CATALOG="$(echo "$VOLUME_STRIPPED" | cut -d'/' -f1)"
+          SCHEMA="$(echo "$VOLUME_STRIPPED" | cut -d'/' -f2)"
+          VOLUME="$(echo "$VOLUME_STRIPPED" | cut -d'/' -f3)"
+          echo "Ensuring Unity Catalog Volume ${CATALOG}.${SCHEMA}.${VOLUME} exists..."
+          databricks volumes read "${CATALOG}.${SCHEMA}.${VOLUME}" >/dev/null 2>&1 || \
+            databricks volumes create "$CATALOG" "$SCHEMA" "$VOLUME" MANAGED --comment "Managed volume for shared init scripts and PyPI wheels"
+
+      - name: Deploy init scripts and shared wheel to Databricks Volume
+        run: |
+          INIT_SCRIPTS_DEST="${BASE_VOLUME_PATH%/}/init_scripts"
+          PYPI_DEST="${BASE_VOLUME_PATH%/}/pypi"
+
+          databricks fs mkdirs "$INIT_SCRIPTS_DEST" || true
+          databricks fs mkdirs "$PYPI_DEST" || true
+
+          for script in common/init_scripts/*.sh; do
+            FILENAME="$(basename "$script")"
+            DEST="${INIT_SCRIPTS_DEST}/${FILENAME}"
+            echo "Uploading $script -> $DEST"
+            databricks fs cp "$script" "$DEST" --overwrite
+          done
+
+          for whl in /tmp/dist/*.whl; do
+            WHL_NAME="$(basename "$whl")"
+            echo "Uploading wheel $whl -> ${PYPI_DEST}/${WHL_NAME}"
+            databricks fs cp "$whl" "${PYPI_DEST}/${WHL_NAME}" --overwrite
+          done
+
+          echo "Listing deployed files in $INIT_SCRIPTS_DEST and $PYPI_DEST:"
+          databricks fs ls "$INIT_SCRIPTS_DEST"
+          databricks fs ls "$PYPI_DEST"

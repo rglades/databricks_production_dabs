@@ -1,0 +1,25 @@
+# Databricks Production DABs — Engineering & Review Standards
+
+## 1. Triggering the `commit` and `pr` Skills
+- **`commit` Skill (`.agents/skills/commit/SKILL.md`)**: Invoke whenever committing changes to format commit messages using Conventional Commits (`feat()`, `fix()`, `perf()`, `ci()`, `chore()`, `refactor()`, `test()`, `docs()`, `security()`).
+- **`pr` Skill (`.agents/skills/pr/SKILL.md`)**: You must invoke the `pr` skill whenever:
+  1. A user asks to run a PR review, code review, or branch review.
+  2. A user asks you to push to a PR, open a PR, or update an existing PR.
+- **Pre-Step**: The `pr` skill must always invoke the `commit` skill first so uncommitted changes are committed with Conventional Commit labels before diffing against `main`.
+- **Diff Target**: Always make sure local `main` is updated from `origin/main` first, and evaluate only the diff against `main` (`git diff main...HEAD`).
+
+## 2. Pull Request Description Template
+When creating or updating a PR description, always populate `.agents/templates/pr_description.md`:
+- **Problem**: Quick summary of what the issue is.
+- **Solution**: How this code aims to solve that.
+- **Changes**: List of changes in the code.
+- **Validation**: A table of runs in Databricks or local runs or tests performed with hyperlinks where applicable.
+
+## 3. PySpark & Databricks Best Practices
+- **Avoid Python UDFs**: Prefer native `pyspark.sql.functions` or Pandas vectorized UDFs (`@pandas_udf`) when built-in expressions are insufficient.
+- **Avoid Driver Bottlenecks**: Never run `.collect()` or `.toPandas()` on unbounded DataFrames.
+- **Partitioning & Liquid Clustering**: Prefer Delta Lake Liquid Clustering (`CLUSTER BY (...)`) over high-cardinality `PARTITIONED BY` clauses.
+- **Unity Catalog Three-Level Namespace**: Reference tables using `<catalog>.<schema>.<table>` (parameterized by DAB target variables) and store init scripts or raw artifacts in Unity Catalog Volumes (`/Volumes/<catalog>/<schema>/<volume>/`).
+- **Compute Cost Hygiene**:
+  - Use Serverless Jobs compute or appropriately sized job clusters with `auto_termination_minutes` (or job cluster ephemeral lifecycle) instead of all-purpose clusters for scheduled pipelines.
+  - Set `max_concurrent_runs` and timeout thresholds (`timeout_seconds`) on all production jobs.

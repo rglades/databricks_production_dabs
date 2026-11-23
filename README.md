@@ -1,2 +1,95 @@
-# databricks_production_dabs
-This repo is intended to instruct and guide how to setup a repo to control a locked down CI/CD databricks environment. 
+# Production Databricks Asset Bundles (DABs) — CI/CD & Multi-Agent Blueprint
+
+This repository provides a production-ready template for managing a locked-down Databricks data engineering environment using **Databricks Asset Bundles (DABs)**, **GitHub Actions CI/CD**, shared initialization scripts and modules (`common/`), and an automated **4-Subagent Pull Request Review Skill** compatible across **Antigravity**, **Cursor**, **OpenAI Codex**, and **Claude Code**.
+
+---
+
+## 1. Repository Structure
+
+```text
+databricks_production_dabs/
+├── .agents/
+│   ├── rules/
+│   │   └── databricks-standards.md     # Always-on Databricks, commit, & PR enforcement rules
+│   ├── skills/
+│   │   ├── commit/
+│   │   │   └── SKILL.md                # Conventional CI/CD commit skill (perf(), ci(), chore(), feat(), etc.)
+│   │   └── pr/
+│   │       ├── SKILL.md                # 4-subagent PR skill (invokes `commit` first, then reviews diff vs main)
+│   │       ├── references/
+│   │       │   └── review-rubrics.md   # Stoplight criteria & DBU cost calculation formulas
+│   │       └── scripts/
+│   │           ├── prepare_diff.sh     # Syncs local main with origin/main and computes branch diff
+│   │           └── post_pr_review.sh   # Hides older review comments and posts new PR review via gh CLI
+│   └── templates/
+│       └── pr_description.md           # Standard PR description template (Problem, Solution, Changes, Validation)
+├── .cursor/
+│   └── rules/
+│       └── project-rules.mdc           # Cursor IDE rules bridge pointing to AGENTS.md & pr-review skill
+├── .github/
+│   ├── pull_request_template.md        # GitHub PR description template mirror
+│   └── workflows/
+│       ├── dev_deployment.yml          # Runs unit tests & deploys listed DAB bundles to the Dev workspace
+│       ├── prod_deployment.yml         # Validates & deploys listed DAB bundles to the Prod workspace
+│       └── init_script_deployment.yml  # Validates & deploys common/init_scripts/init_pypi.sh & wheel to UC Volume
+├── common/
+│   ├── init_scripts/
+│   │   └── init_pypi.sh                # Installs /Volumes/workspace/default/common/pypi/*.whl first, falls back to public PyPI
+│   ├── logging/
+│   │   └── job_logger.py               # Clean structured banners, timestamps, and step timers for job output
+│   ├── orchestration/
+│   │   └── runner.py                   # TaskContext, Spark session bootstrap, audit metadata, and Delta writer
+│   ├── testing/
+│   │   └── test_runner.py              # Shared unit test assertions, schema validators, and mock helpers
+│   └── pyproject.toml                  # Builds common into dab_common wheel uploaded to UC Volume
+├── dabs/
+│   └── nyc_taxi_analytics/             # Example Spark ETL DAB using public NYC Taxi data (samples.nyctaxi.trips)
+│       ├── databricks.yml              # DAB manifest targeting dev & prod
+│       ├── resources/
+│       │   └── nyc_taxi_job.yml        # Medallion Spark Python ETL job definition
+│       ├── src/
+│       │   ├── 01_ingest_bronze.py     # Task 01: Extract raw trips -> workspace.bronze.nyc_taxi_trips
+│       │   ├── 02_transform_silver.py  # Task 02: Clean & enrich -> workspace.silver.nyc_taxi_trips
+│       │   └── 03_aggregate_gold.py    # Task 03: Aggregate KPIs -> workspace.gold.nyc_taxi_zip_metrics
+│       └── tests/
+│           └── test_taxi_pipeline.py
+├── AGENTS.md                           # Universal agent instructions (Antigravity, Codex, Cursor)
+├── CLAUDE.md                           # Claude Code entry point (imports @AGENTS.md)
+└── README.md
+```
+
+---
+
+## 2. Databricks Workspace & Volume Integration
+
+- **Workspace URL**: `https://dbc-feeaafba-d526.cloud.databricks.com/`
+- **Workspace ID**: `7474660376900239`
+- **Unity Catalog Volume (`/Volumes/workspace/default/common`)**:
+  - `/Volumes/workspace/default/common/init_scripts/init_pypi.sh`: Cluster init script that configures wheel-first resolution.
+  - `/Volumes/workspace/default/common/pypi/*.whl`: Pre-built wheels (`dab_common`, `pydantic`, `httpx`, `rich`, etc.) installed offline before falling back to public PyPI.
+
+### Local Databricks CLI Commands
+```bash
+# Re-authenticate anytime using the pre-configured 'sandbox' profile (no --host needed)
+databricks --profile sandbox auth login
+
+# Check configured authentication profiles
+databricks auth profiles
+
+# Validate the example NYC Taxi DAB bundle against the dev target
+cd dabs/nyc_taxi_analytics
+databricks bundle validate --target dev --profile sandbox
+
+# Deploy the DAB bundle to the dev target
+databricks bundle deploy --target dev --profile sandbox
+
+# Run the NYC Taxi pipeline job
+databricks bundle run nyc_taxi_pipeline_job --target dev --profile sandbox
+```
+
+---
+
+## 3. Automated Commit (`commit`) & 4-Subagent PR Skill (`pr`)
+
+- **`commit` Skill** ([.agents/skills/commit/SKILL.md](.agents/skills/commit/SKILL.md)): Stages and commits changes using Conventional CI/CD commit prefixes (`feat()`, `fix()`, `perf()`, `ci()`, `chore()`, `refactor()`, `test()`, `docs()`, `security()`).
+- **`pr` Skill** ([.agents/skills/pr/SKILL.md](.agents/skills/pr/SKILL.md)): Automatically runs the `commit` skill first, syncs `main`, runs the 4 parallel review subagents (Blockers & Issues, Performance/Inefficiencies, Security, and Cost Impact) against `main...HEAD`, and posts/replaces the PR review comment via `gh`.

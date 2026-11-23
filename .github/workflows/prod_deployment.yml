@@ -1,0 +1,48 @@
+name: Prod DAB Deployment
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dabs/**"
+      - "common/**"
+      - ".github/workflows/prod_deployment.yml"
+  workflow_dispatch:
+    inputs:
+      bundles:
+        description: 'JSON array of DAB bundle names under dabs/ to deploy to prod'
+        required: false
+        default: '["nyc_taxi_analytics"]'
+
+env:
+  DATABRICKS_HOST: ${{ vars.DATABRICKS_PROD_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
+  DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_PROD_TOKEN }}
+
+jobs:
+  deploy-prod-dabs:
+    name: Deploy DABs to Prod (${{ matrix.bundle }})
+    runs-on: ubuntu-latest
+    environment: production
+    strategy:
+      fail-fast: true
+      matrix:
+        # List of DAB bundles under dabs/ to validate and deploy to the prod workspace
+        bundle: ${{ fromJson(github.event.inputs.bundles || '["nyc_taxi_analytics"]') }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Validate DAB bundle for Prod (${{ matrix.bundle }})
+        working-directory: dabs/${{ matrix.bundle }}
+        run: databricks bundle validate --target prod
+
+      - name: Deploy DAB bundle to Prod (${{ matrix.bundle }})
+        working-directory: dabs/${{ matrix.bundle }}
+        run: databricks bundle deploy --target prod
+
+      - name: Summarize Deployment
+        working-directory: dabs/${{ matrix.bundle }}
+        run: databricks bundle summary --target prod
