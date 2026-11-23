@@ -10,5 +10,5 @@ builtins = ["dbutils", "spark"]
 "dabs/*/*/tests/*.py" = ["E402"]
 
 [tool.pytest.ini_options]
-testpaths = ["common", "dabs"]
+testpaths = ["common", "schema_migrations", "dabs"]
 pythonpath = [".", "common"]

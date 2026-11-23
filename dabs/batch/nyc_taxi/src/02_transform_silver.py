@@ -1,5 +1,5 @@
 # Databricks notebook source
-"""Task 02 — Silver Spark ETL: Clean, deduplicate, and enrich Bronze NYC Taxi trips into Silver Delta."""
+"""Task 02 — Silver Spark ETL: Clean, filter, deduplicate, and enrich Bronze NYC Taxi trips into Silver Delta."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from pyspark.sql import functions as F
 
 
 def transform_bronze_to_silver(bronze_df: DataFrame) -> DataFrame:
-    """Filter invalid trips, deduplicate records, and derive trip duration and speed features."""
+    """Filter invalid/outlier trips BEFORE deduplication shuffle, then append Silver audit timestamp."""
     duration_minutes = (
         F.unix_timestamp("tpep_dropoff_datetime") - F.unix_timestamp("tpep_pickup_datetime")
     ) / F.lit(60.0)
@@ -30,6 +30,19 @@ def transform_bronze_to_silver(bronze_df: DataFrame) -> DataFrame:
             & F.col("dropoff_zip").isNotNull()
             & (F.col("tpep_dropoff_datetime") > F.col("tpep_pickup_datetime"))
         )
+        .withColumns(
+            {
+                "pickup_date": F.to_date("tpep_pickup_datetime"),
+                "trip_duration_minutes": F.round(duration_minutes, 2),
+                "avg_speed_mph": F.round(
+                    F.col("trip_distance") / F.nullif(duration_minutes / F.lit(60.0), F.lit(0.0)),
+                    2,
+                ),
+                "_silver_processed_at_utc": F.current_timestamp(),
+            }
+        )
+        # Filter outliers BEFORE dropDuplicates to minimize network shuffle payload
+        .filter((F.col("trip_duration_minutes") > 0) & (F.col("avg_speed_mph") <= 100.0))
         .dropDuplicates(
             [
                 "tpep_pickup_datetime",
@@ -40,24 +53,13 @@ def transform_bronze_to_silver(bronze_df: DataFrame) -> DataFrame:
                 "fare_amount",
             ]
         )
-        .withColumn("pickup_date", F.to_date("tpep_pickup_datetime"))
-        .withColumn("trip_duration_minutes", F.round(duration_minutes, 2))
-        .withColumn(
-            "avg_speed_mph",
-            F.round(
-                F.col("trip_distance") / F.nullif(duration_minutes / F.lit(60.0), F.lit(0.0)),
-                2,
-            ),
-        )
-        .filter((F.col("trip_duration_minutes") > 0) & (F.col("avg_speed_mph") <= 100.0))
-        .withColumn("_silver_processed_at_utc", F.current_timestamp())
     )
 
 
 def main() -> None:
     dbutils.widgets.text("catalog", "workspace")
-    dbutils.widgets.text("bronze_schema", "bronze")
-    dbutils.widgets.text("silver_schema", "silver")
+    dbutils.widgets.text("bronze_schema", "bronze_dev")
+    dbutils.widgets.text("silver_schema", "silver_dev")
     dbutils.widgets.text("bundle_env", "dev")
 
     catalog = dbutils.widgets.get("catalog")
@@ -86,7 +88,7 @@ def main() -> None:
         bronze_df = ctx.spark.read.table(bronze_table)
         silver_df = transform_bronze_to_silver(bronze_df)
 
-    write_delta_table(ctx, silver_df, silver_table, mode="overwrite")
+    write_delta_table(ctx, silver_df, silver_table, mode="overwrite", overwrite_schema=True)
     ctx.logger.info(f"Silver transformation finished: {silver_table}")
 
 

@@ -19,7 +19,7 @@ When creating or updating a PR description, always populate `.agents/templates/p
 ## 3. PySpark & Databricks Best Practices
 - **Avoid Python UDFs**: Prefer native `pyspark.sql.functions` or Pandas vectorized UDFs (`@pandas_udf`) when built-in expressions are insufficient.
 - **Avoid Driver Bottlenecks**: Never run `.collect()` or `.toPandas()` on unbounded DataFrames.
-- **Partitioning & Liquid Clustering**: Prefer Delta Lake Liquid Clustering (`CLUSTER BY (...)`) over high-cardinality `PARTITIONED BY` clauses.
+- **Schema & Clustering Management (`schema_migrations/`)**: Table creation, column definitions, schema evolution, and optional Liquid Clustering (`CLUSTER BY (...)`) are managed declaratively in `schema_migrations/` rather than ad-hoc inside ETL task writes. Prefer `CLUSTER BY AUTO` / Predictive Optimization (or explicit `CLUSTER BY` in `schema_migrations/`) over legacy `PARTITIONED BY` clauses on large tables.
 - **Unity Catalog Three-Level Namespace**: Reference tables using `<catalog>.<schema>.<table>` (parameterized by DAB target variables) and store init scripts or raw artifacts in Unity Catalog Volumes (`/Volumes/<catalog>/<schema>/<volume>/`).
 - **Compute Cost Hygiene**:
   - Use Serverless Jobs compute or appropriately sized job clusters with `auto_termination_minutes` (or job cluster ephemeral lifecycle) instead of all-purpose clusters for scheduled pipelines.

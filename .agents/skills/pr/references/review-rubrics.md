@@ -4,6 +4,15 @@ Use these criteria and pricing formulas when running the 4 subagents in `.agents
 
 ---
 
+## 0. Core Review Principle: No Out-of-the-Blue or Pedantic Suggestions
+
+- **Diff-Scoped Only**: Only report issues directly introduced or changed in `git diff main...HEAD`. Do not audit unchanged code or suggest unrelated refactors.
+- **Material Impact Required**: Only flag findings with a real, measurable impact on correctness, production stability, runtime performance, security, or cost. If no material findings apply to a section, output `🟢 **None**` rather than inventing low-value filler suggestions.
+- **Schema & Clustering Context**: Table DDL, column evolution, and optional `CLUSTER BY` definitions live in `schema_migrations/`, not inside ETL task writes. Do **not** suggest adding manual Liquid Clustering (`CLUSTER BY`) or partitioning to small tables (< 1 TB / sample datasets) or when Unity Catalog Predictive Optimization (`CLUSTER BY AUTO`) is enabled.
+- **Environment Awareness**: Do **not** flag minor stylistic choices (e.g., chaining a small number of `.withColumn()` calls outside loops) or enterprise Service Principal / production-only hardening on Databricks Free Edition / sandbox targets unless it causes an actual failure or vulnerability.
+
+---
+
 ## 1. Stoplight Definitions
 
 | Stoplight | General Issues / Inefficiencies / Security | Blockers Section | Cost Impact Section |
@@ -24,9 +33,9 @@ Use these criteria and pricing formulas when running the 4 subagents in `.agents
 - Breaking schema changes on downstream gold/serving tables without migration logic.
 
 ### What Qualifies as an Issue (🟢 / 🟡 / 🔴)?
-- Missing unit tests in `tests/` for new transformation functions in `common/` or `dabs/`.
-- Missing job timeout (`timeout_seconds`), retry policy, or `max_concurrent_runs`.
-- Incomplete docstrings, type hints, or error handling.
+- Missing unit tests in `tests/` for core new transformation or DDL logic introduced in the diff.
+- Missing job timeout (`timeout_seconds`), retry policy (`max_retries`), or `max_concurrent_runs` on newly added production jobs.
+- Concrete error-handling gaps or edge-case bugs in modified functions.
 
 ---
 
@@ -38,11 +47,11 @@ Use these criteria and pricing formulas when running the 4 subagents in `.agents
   - Cartesian joins (`crossJoin`) or unbroadcasted small lookup joins against multi-million-row tables.
   - Reading an entire unpruned Delta table inside a loop.
 - **🟡 Medium-Impact Inefficiency**:
-  - Chaining many `.withColumn()` calls inside a loop instead of a single `.select(*exprs)`.
-  - Missing `.cache()` / `.persist()` when a heavily transformed DataFrame is actioned multiple times (e.g., `.count()` followed by `.write`).
-  - Redundant `.repartition()` before writing when Adaptive Query Execution (AQE) or Liquid Clustering handles file sizing automatically.
+  - Chaining `.withColumn()` inside a loop over dozens of columns (instead of a single `.select()` / `.withColumns()`).
+  - Filtering invalid/outlier rows *after* a wide shuffle (`.dropDuplicates()`, `groupBy`, or `join`) instead of pushing filters before the shuffle.
+  - Missing `.cache()` / `.persist()` when an expensive DataFrame is actioned multiple times.
 - **🟢 Low-Impact Inefficiency**:
-  - Using `.distinct()` where `.dropDuplicates([key])` or pre-aggregation filter would slightly reduce shuffle payload.
+  - Redundant shuffles (e.g. unnecessary `.repartition()`) on medium/large datasets where AQE already optimizes file sizes.
 
 ---
 

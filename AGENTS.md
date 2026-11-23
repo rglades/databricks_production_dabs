@@ -24,9 +24,11 @@ databricks_production_dabs/
 ├── .github/
 │   ├── pull_request_template.md        # GitHub mirror of .agents/templates/pr_description.md
 │   └── workflows/
-│       ├── dev_deployment.yml          # Deploys DAB bundles to the dev workspace
-│       ├── prod_deployment.yml         # Deploys DAB bundles to the prod workspace
-│       └── init_script_deployment.yml  # Deploys init scripts in common/init_scripts/ to Unity Catalog Volumes
+│       ├── ci_tests.yml                    # Runs Ruff lint & Pytest unit tests on PRs
+│       ├── dev_deployment.yml              # Deploys common/ & DAB bundles to dev
+│       ├── prod_deployment.yml             # Tag release (v*) deployment for common/ & DABs to prod
+│       ├── init_script_deployment.yml      # Deploys common/init_scripts/ & dab_common to UC Volume
+│       └── schema_migration_deployment.yml # Separate workflow for dated SQL schema migration DABs
 ├── common/
 │   ├── init_scripts/                   # Cluster init_pypi.sh deployed to /Volumes/workspace/default/common/init_scripts
 │   └── dab_common/                     # Shared orchestration/, logging/, testing/ deployed to /Volumes/workspace/default/common/dab_common
@@ -34,6 +36,8 @@ databricks_production_dabs/
 │   ├── batch/
 │   │   └── nyc_taxi/                   # Example batch Spark ETL DAB (01_ingest_bronze, 02_transform_silver, 03_aggregate_gold)
 │   └── continuous/                     # Continuous / streaming Databricks Asset Bundles
+├── schema_migrations/                  # Temporary dated SQL migration DABs (deployed separately via schema_migration_deployment.yml)
+│   └── 2026_11_23_nyc_taxi_tables/     # Example dated SQL-only DAB creating bronze, silver & gold NYC Taxi tables
 ├── AGENTS.md                           # Universal agent entry point (Antigravity, Codex)
 └── CLAUDE.md                           # Claude Code entry point (imports AGENTS.md)
 ```

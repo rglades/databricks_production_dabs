@@ -25,10 +25,10 @@ jobs:
   deploy-common-assets:
     name: Validate & Upload Init Scripts and dab_common to Unity Catalog Volume
     runs-on: ubuntu-latest
-    environment: ${{ github.event.inputs.target_env == 'prod' && 'production' || (github.ref == 'refs/heads/main' && 'production' || 'development') }}
+    environment: ${{ ((github.event_name == 'workflow_dispatch' && github.event.inputs.target_env == 'prod') || (github.event_name != 'workflow_dispatch' && github.ref == 'refs/heads/main')) && 'production' || 'development' }}
     env:
-      DATABRICKS_HOST: ${{ (github.ref == 'refs/heads/main' || github.event.inputs.target_env == 'prod') && (vars.DATABRICKS_PROD_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/') || (vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/') }}
-      DATABRICKS_TOKEN: ${{ (github.ref == 'refs/heads/main' || github.event.inputs.target_env == 'prod') && secrets.DATABRICKS_PROD_TOKEN || secrets.DATABRICKS_DEV_TOKEN }}
+      DATABRICKS_HOST: ${{ ((github.event_name == 'workflow_dispatch' && github.event.inputs.target_env == 'prod') || (github.event_name != 'workflow_dispatch' && github.ref == 'refs/heads/main')) && (vars.DATABRICKS_PROD_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/') || (vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/') }}
+      DATABRICKS_TOKEN: ${{ ((github.event_name == 'workflow_dispatch' && github.event.inputs.target_env == 'prod') || (github.event_name != 'workflow_dispatch' && github.ref == 'refs/heads/main')) && secrets.DATABRICKS_PROD_TOKEN || secrets.DATABRICKS_DEV_TOKEN }}
       BASE_VOLUME_PATH: ${{ github.event.inputs.volume_path || vars.COMMON_VOLUME_PATH || 'dbfs:/Volumes/workspace/default/common' }}
     steps:
       - name: Checkout repository

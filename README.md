@@ -27,9 +27,11 @@ databricks_production_dabs/
 ├── .github/
 │   ├── pull_request_template.md        # GitHub PR description template mirror
 │   └── workflows/
-│       ├── dev_deployment.yml          # Runs unit tests & deploys listed DAB bundles to the Dev workspace
-│       ├── prod_deployment.yml         # Validates & deploys listed DAB bundles to the Prod workspace
-│       └── init_script_deployment.yml  # Validates & deploys common/init_scripts/init_pypi.sh & wheel to UC Volume
+│       ├── ci_tests.yml                    # Runs Ruff lint & Pytest unit tests on pull requests
+│       ├── dev_deployment.yml              # Deploys common/ and DAB bundles to the Dev workspace
+│       ├── prod_deployment.yml             # Tag release (v*) deployment for common/ and DABs to Prod
+│       ├── init_script_deployment.yml      # Validates & deploys common/init_scripts/init_pypi.sh & dab_common to UC Volume
+│       └── schema_migration_deployment.yml # Separate workflow to deploy & run dated SQL DABs in schema_migrations/
 ├── common/
 │   ├── init_scripts/
 │   │   └── init_pypi.sh                # Installs /Volumes/workspace/default/common/pypi/*.whl first, falls back to public PyPI
@@ -53,6 +55,17 @@ databricks_production_dabs/
 │   │       └── tests/
 │   │           └── test_taxi_pipeline.py
 │   └── continuous/                     # Continuous / streaming Databricks Asset Bundles
+├── schema_migrations/                  # Temporary dated SQL-only migration DABs (deployed separately from prod_deployment.yml)
+│   └── 2026_11_23_nyc_taxi_tables/     # Dated SQL migration DAB for NYC Taxi tables
+│       ├── databricks.yml              # Targets dev (bronze_dev/silver_dev/gold_dev) & prod (bronze/silver/gold)
+│       ├── resources/
+│       │   └── migration_job.yml       # Serverless SQL notebook job
+│       ├── sql/
+│       │   ├── 01_create_bronze_nyc_taxi_trips.sql
+│       │   ├── 02_create_silver_nyc_taxi_trips.sql
+│       │   └── 03_create_gold_nyc_taxi_zip_metrics.sql
+│       └── tests/
+│           └── test_migration_bundle.py
 ├── AGENTS.md                           # Universal agent instructions (Antigravity, Codex)
 ├── CLAUDE.md                           # Claude Code entry point (imports @AGENTS.md)
 └── README.md

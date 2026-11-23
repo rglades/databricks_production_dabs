@@ -38,27 +38,24 @@ index-url = ${PYPI_INDEX_URL}
 prefer-binary = true
 EOF
 
-# 2. Install packages declared in job.yml under PYPI (with or without version constraints)
+# 2. Install packages declared in job.yml under PYPI in a single batched pip resolution
 RAW_PYPI="${PYPI:-${DAB_PYPI_PACKAGES:-}}"
 if [ -n "${RAW_PYPI}" ]; then
-  # Normalize newlines/commas and trim any whitespace around version operators (e.g. "pydantic ==2.8.2" -> "pydantic==2.8.2")
-  NORMALIZED_PKGS="$(echo "${RAW_PYPI}" \
+  # Normalize newlines/commas and trim whitespace around version operators (e.g. "pydantic ==2.8.2" -> "pydantic==2.8.2")
+  read -r -a PKG_SPECS <<< "$(echo "${RAW_PYPI}" \
     | sed -E 's/[[:space:]]*(==|>=|<=|~=|!=|>|<)[[:space:]]*/\1/g' \
     | tr ',\n' '  ')"
 
-  for PKG_SPEC in ${NORMALIZED_PKGS}; do
-    [ -z "${PKG_SPEC}" ] && continue
-    echo "----------------------------------------------------------------------"
-    echo "Resolving package: ${PKG_SPEC}"
-
-    if [ -d "${WHEELS_VOLUME_DIR}" ] && "${PIP_BIN}" install --no-index --find-links="${WHEELS_VOLUME_DIR}" "${PKG_SPEC}"; then
-      echo "✅ Installed '${PKG_SPEC}' from Databricks Volume wheel (${WHEELS_VOLUME_DIR})."
+  if [ "${#PKG_SPECS[@]}" -gt 0 ]; then
+    echo "Resolving batched packages: ${PKG_SPECS[*]}"
+    if [ -d "${WHEELS_VOLUME_DIR}" ] && "${PIP_BIN}" install --no-index --find-links="${WHEELS_VOLUME_DIR}" -- "${PKG_SPECS[@]}"; then
+      echo "✅ Installed all packages offline from Databricks Volume wheels (${WHEELS_VOLUME_DIR})."
     else
-      echo "⚠️  Wheel for '${PKG_SPEC}' not found in ${WHEELS_VOLUME_DIR}. Falling back to public PyPI..."
-      "${PIP_BIN}" install --index-url "${PYPI_INDEX_URL}" --find-links="${WHEELS_VOLUME_DIR}" "${PKG_SPEC}"
-      echo "✅ Installed '${PKG_SPEC}' from public PyPI fallback."
+      echo "⚠️  One or more wheels not found in ${WHEELS_VOLUME_DIR}. Falling back to batched install with public PyPI..."
+      "${PIP_BIN}" install --index-url "${PYPI_INDEX_URL}" --find-links="${WHEELS_VOLUME_DIR}" -- "${PKG_SPECS[@]}"
+      echo "✅ Installed all packages via Volume + public PyPI fallback."
     fi
-  done
+  fi
 fi
 
 echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] init_pypi.sh completed."

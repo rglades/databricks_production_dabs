@@ -73,7 +73,8 @@ def write_delta_table(
     df: Any,
     target_table: str,
     mode: str = "overwrite",
-    overwrite_schema: bool = True,
+    overwrite_schema: bool = False,
+    replace_where: str | None = None,
 ) -> None:
     """Orchestrate a logged Delta Lake table write, ensuring the target schema exists."""
     parts = target_table.split(".")
@@ -85,4 +86,6 @@ def write_delta_table(
         writer = df.write.format("delta").mode(mode)
         if overwrite_schema:
             writer = writer.option("overwriteSchema", "true")
+        if replace_where:
+            writer = writer.option("replaceWhere", replace_where)
         writer.saveAsTable(target_table)

@@ -28,7 +28,7 @@ jobs:
           pip install pytest pytest-cov ruff pyyaml
 
       - name: Lint code with Ruff
-        run: ruff check common/ dabs/
+        run: ruff check common/ schema_migrations/ dabs/
 
       - name: Execute Pytest suite
-        run: pytest common/ dabs/ -v
+        run: pytest common/ schema_migrations/ dabs/ -v

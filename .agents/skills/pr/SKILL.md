@@ -50,6 +50,12 @@ bash .agents/skills/pr/scripts/prepare_diff.sh /tmp/pr_diff_against_main.patch
 
 Spawn **4 parallel subagents** (using `invoke_subagent` with `TypeName: "research"` in Antigravity, or equivalent parallel subagent tasks in Claude Code / Cursor / Codex). Pass each subagent the path `/tmp/pr_diff_against_main.patch` and the rubric in [review-rubrics.md](./references/review-rubrics.md).
 
+> **Review Scope & Strictness Rule (No Out-of-the-Blue Suggestions)**:
+> - Evaluate **only** defects, risks, and material inefficiencies **directly introduced or modified by the diff against `main`**.
+> - Do **not** invent stylistic nitpicks, theoretical micro-optimizations on small datasets (e.g., recommending manual Liquid Clustering when Predictive Optimization is enabled or table size is small), or enterprise-only scaffolding (like Service Principals) on a Free Edition/sandbox target unless it breaks functionality.
+> - Remember that table DDL, column changes, and optional clustering belong in `schema_migrations/`, not in ETL writes.
+> - If a category has no concrete, material issues in the diff, return `🟢 **None**`.
+
 #### Subagent 1: Blockers & Issues Reviewer (`Role: "PR Blockers and Issues Reviewer"`)
 - **Mission**: Evaluate overall architecture, DAB configuration validity, CI/CD integrity, data correctness, and schema compatibility in the diff against `main`.
 - **Distinction**:

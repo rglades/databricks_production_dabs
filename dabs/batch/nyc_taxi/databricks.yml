@@ -17,9 +17,12 @@ variables:
   gold_schema:
     description: "Target Gold schema name"
     default: "gold"
-  source_table:
-    description: "Public Databricks NYC Taxi sample table"
-    default: "samples.nyctaxi.trips"
+  source_url:
+    description: "External NYC TLC public trip data HTTPS URL"
+    default: "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2024-01.parquet"
+  landing_volume_dir:
+    description: "Unity Catalog Volume landing directory for downloaded raw files"
+    default: "/Volumes/workspace/default/common/landing/nyc_taxi"
 
 targets:
   dev:
@@ -29,9 +32,9 @@ targets:
       host: https://dbc-feeaafba-d526.cloud.databricks.com/
     variables:
       catalog: "workspace"
-      bronze_schema: "dev_bronze"
-      silver_schema: "dev_silver"
-      gold_schema: "dev_gold"
+      bronze_schema: "bronze_dev"
+      silver_schema: "silver_dev"
+      gold_schema: "gold_dev"
 
   prod:
     mode: production

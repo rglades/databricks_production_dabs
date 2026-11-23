@@ -38,8 +38,8 @@ def aggregate_silver_to_gold(silver_df: DataFrame) -> DataFrame:
 
 def main() -> None:
     dbutils.widgets.text("catalog", "workspace")
-    dbutils.widgets.text("silver_schema", "silver")
-    dbutils.widgets.text("gold_schema", "gold")
+    dbutils.widgets.text("silver_schema", "silver_dev")
+    dbutils.widgets.text("gold_schema", "gold_dev")
     dbutils.widgets.text("bundle_env", "dev")
 
     catalog = dbutils.widgets.get("catalog")
@@ -68,7 +68,7 @@ def main() -> None:
         silver_df = ctx.spark.read.table(silver_table)
         gold_df = aggregate_silver_to_gold(silver_df)
 
-    write_delta_table(ctx, gold_df, gold_table, mode="overwrite")
+    write_delta_table(ctx, gold_df, gold_table, mode="overwrite", overwrite_schema=True)
     ctx.logger.info(f"Gold aggregation finished: {gold_table}")
 
 

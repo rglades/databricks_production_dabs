@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
+
+from dab_common.orchestration.runner import validate_required_columns
+
+__all__ = [
+    "MockDataFrame",
+    "assert_positive_threshold",
+    "assert_valid_dab_job_tasks",
+    "validate_required_columns",
+]
 
 
 @dataclass
@@ -13,15 +22,6 @@ class MockDataFrame:
 
     columns: list[str]
     rows: list[dict[str, Any]] = field(default_factory=list)
-
-
-def validate_required_columns(actual_columns: Iterable[str], required_columns: Sequence[str]) -> list[str]:
-    """Verify all required_columns are present in actual_columns, raising ValueError if any are missing."""
-    actual_set = set(actual_columns)
-    missing = [col for col in required_columns if col not in actual_set]
-    if missing:
-        raise ValueError(f"DataFrame is missing required columns: {missing}")
-    return []
 
 
 def assert_positive_threshold(value: float, field_name: str = "metric") -> float:
