@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # Import shared `dab_common` directly from the Unity Catalog Volume (or local `common/` in unit tests)
 _COMMON_VOLUME_ROOT = "/Volumes/workspace/default/common"
@@ -38,7 +38,7 @@ def build_bronze_dataframe(raw_df: DataFrame, bundle_env: str, source_table: str
     env = bundle_env if bundle_env in {"dev", "staging", "prod"} else "dev"
     audit_meta = build_audit_metadata(
         environment=env,
-        bundle_name="nyc_taxi_analytics",
+        bundle_name="nyc_taxi",
         source_table=source_table,
     )
 

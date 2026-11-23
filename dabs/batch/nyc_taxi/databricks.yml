@@ -1,5 +1,5 @@
 bundle:
-  name: nyc_taxi_analytics
+  name: nyc_taxi
 
 include:
   - resources/*.yml
@@ -29,9 +29,9 @@ targets:
       host: https://dbc-feeaafba-d526.cloud.databricks.com/
     variables:
       catalog: "workspace"
-      bronze_schema: "bronze"
-      silver_schema: "silver"
-      gold_schema: "gold"
+      bronze_schema: "dev_bronze"
+      silver_schema: "dev_silver"
+      gold_schema: "dev_gold"
 
   prod:
     mode: production

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 from dab_common.logging.job_logger import JobLogger
 
@@ -74,7 +75,12 @@ def write_delta_table(
     mode: str = "overwrite",
     overwrite_schema: bool = True,
 ) -> None:
-    """Orchestrate a logged Delta Lake table write."""
+    """Orchestrate a logged Delta Lake table write, ensuring the target schema exists."""
+    parts = target_table.split(".")
+    if len(parts) == 3 and ctx.spark is not None:
+        catalog_name, schema_name, _ = parts
+        ctx.spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{catalog_name}`.`{schema_name}`")
+
     with ctx.logger.step(f"Write Delta table -> {target_table} (mode={mode})"):
         writer = df.write.format("delta").mode(mode)
         if overwrite_schema:

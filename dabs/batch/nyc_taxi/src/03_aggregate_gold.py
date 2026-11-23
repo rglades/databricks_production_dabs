@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # Import shared `dab_common` directly from the Unity Catalog Volume (or local `common/` in unit tests)
 _COMMON_VOLUME_ROOT = "/Volumes/workspace/default/common"

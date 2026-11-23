@@ -7,24 +7,26 @@ on:
   workflow_dispatch:
     inputs:
       bundles:
-        description: 'JSON array of DAB bundle names under dabs/ to deploy to prod'
+        description: 'JSON array of DAB bundle paths under dabs/ (e.g., batch/nyc_taxi) to deploy to prod'
         required: false
-        default: '["nyc_taxi_analytics"]'
+        default: '["batch/nyc_taxi"]'
       volume_path:
         description: "Base Unity Catalog Volume URI for common assets (init_scripts/ and dab_common/)"
         required: false
         default: "dbfs:/Volumes/workspace/default/common"
 
-env:
-  DATABRICKS_HOST: ${{ vars.DATABRICKS_PROD_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
-  DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_PROD_TOKEN }}
-  BASE_VOLUME_PATH: ${{ github.event.inputs.volume_path || vars.COMMON_VOLUME_PATH || 'dbfs:/Volumes/workspace/default/common' }}
+permissions:
+  contents: read
 
 jobs:
   deploy-common-assets:
     name: Deploy Init Scripts & dab_common to Prod Volume
     runs-on: ubuntu-latest
     environment: production
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_PROD_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_PROD_TOKEN }}
+      BASE_VOLUME_PATH: ${{ github.event.inputs.volume_path || vars.COMMON_VOLUME_PATH || 'dbfs:/Volumes/workspace/default/common' }}
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v4
@@ -71,11 +73,13 @@ jobs:
     needs: deploy-common-assets
     runs-on: ubuntu-latest
     environment: production
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_PROD_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_PROD_TOKEN }}
     strategy:
       fail-fast: true
       matrix:
-        # List of DAB bundles under dabs/ to validate and deploy to the prod workspace
-        bundle: ${{ fromJson(github.event.inputs.bundles || '["nyc_taxi_analytics"]') }}
+        bundle: ${{ fromJson(github.event.inputs.bundles || '["batch/nyc_taxi"]') }}
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v4

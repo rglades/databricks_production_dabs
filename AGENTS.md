@@ -1,6 +1,6 @@
 # Production Databricks DABs — Agent Instructions (`AGENTS.md`)
 
-This file defines repository-wide standards, architecture conventions, and mandatory workflows for AI coding agents (**Antigravity**, **Cursor**, **OpenAI Codex**, and **Claude Code**).
+This file defines repository-wide standards, architecture conventions, and mandatory workflows for AI coding agents (**Antigravity**, **OpenAI Codex**, and **Claude Code**).
 
 ---
 
@@ -19,7 +19,8 @@ databricks_production_dabs/
 │   │       ├── references/             # Review rubrics for Performance, Security, Cost, Blockers
 │   │       └── scripts/                # Helper scripts for git diffing & GitHub PR comment management
 │   └── templates/
-│       └── pr_description.md           # Standard PR description template
+│       ├── pr_description.md           # Standard PR description template
+│       └── code_review.md              # Standard 4-subagent PR code review template (identical in chat & PR comment)
 ├── .github/
 │   ├── pull_request_template.md        # GitHub mirror of .agents/templates/pr_description.md
 │   └── workflows/
@@ -30,8 +31,10 @@ databricks_production_dabs/
 │   ├── init_scripts/                   # Cluster init_pypi.sh deployed to /Volumes/workspace/default/common/init_scripts
 │   └── dab_common/                     # Shared orchestration/, logging/, testing/ deployed to /Volumes/workspace/default/common/dab_common
 ├── dabs/
-│   └── nyc_taxi_analytics/             # Example production Spark ETL DAB (01_ingest_bronze, 02_transform_silver, 03_aggregate_gold)
-├── AGENTS.md                           # Universal agent entry point (Antigravity, Codex, Cursor)
+│   ├── batch/
+│   │   └── nyc_taxi/                   # Example batch Spark ETL DAB (01_ingest_bronze, 02_transform_silver, 03_aggregate_gold)
+│   └── continuous/                     # Continuous / streaming Databricks Asset Bundles
+├── AGENTS.md                           # Universal agent entry point (Antigravity, Codex)
 └── CLAUDE.md                           # Claude Code entry point (imports AGENTS.md)
 ```
 
@@ -72,7 +75,7 @@ databricks_production_dabs/
 
 ## 3. Coding & DAB Conventions
 
-- **Databricks Asset Bundles (DABs)**: Every bundle lives under `dabs/<bundle_name>/` with its own `databricks.yml` and `resources/*.yml`, and numbered task scripts (`01_...`, `02_...`, `03_...`) under `src/`.
+- **Databricks Asset Bundles (DABs)**: Every bundle lives under `dabs/<job_type>/<bundle_name>/` (`dabs/batch/` or `dabs/continuous/`) with its own `databricks.yml` and `resources/*.yml`, and numbered task scripts (`01_...`, `02_...`, `03_...`) under `src/`.
 - **Shared Code (`common/`)**:
   - Put reusable orchestration, logging, and testing modules in `common/orchestration/`, `common/logging/`, and `common/testing/`.
   - Put cluster init scripts in `common/init_scripts/init_pypi.sh` and deploy them to `/Volumes/workspace/default/common/init_scripts/` (with wheels in `/Volumes/workspace/default/common/pypi/`) via `.github/workflows/init_script_deployment.yml`.

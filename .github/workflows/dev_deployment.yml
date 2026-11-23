@@ -6,24 +6,24 @@ on:
     paths:
       - "dabs/**"
       - "common/**"
+      - "pyproject.toml"
       - ".github/workflows/dev_deployment.yml"
   push:
     branches: [develop]
     paths:
       - "dabs/**"
       - "common/**"
+      - "pyproject.toml"
       - ".github/workflows/dev_deployment.yml"
   workflow_dispatch:
     inputs:
       bundles:
-        description: 'JSON array of DAB bundle names under dabs/ to deploy to dev'
+        description: 'JSON array of DAB bundle paths under dabs/ (e.g., batch/nyc_taxi) to deploy to dev'
         required: false
-        default: '["nyc_taxi_analytics"]'
+        default: '["batch/nyc_taxi"]'
 
-env:
-  DATABRICKS_HOST: ${{ vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
-  DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_DEV_TOKEN }}
-  BASE_VOLUME_PATH: ${{ vars.COMMON_VOLUME_PATH || 'dbfs:/Volumes/workspace/default/common' }}
+permissions:
+  contents: read
 
 jobs:
   unit-tests:
@@ -55,6 +55,10 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment: development
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_DEV_TOKEN }}
+      BASE_VOLUME_PATH: ${{ vars.COMMON_VOLUME_PATH || 'dbfs:/Volumes/workspace/default/common' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -77,10 +81,13 @@ jobs:
     if: always() && needs.unit-tests.result == 'success' && (github.event_name == 'pull_request' || needs.deploy-dev-common.result == 'success')
     runs-on: ubuntu-latest
     environment: development
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_DEV_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
-        bundle: ${{ fromJson(github.event.inputs.bundles || '["nyc_taxi_analytics"]') }}
+        bundle: ${{ fromJson(github.event.inputs.bundles || '["batch/nyc_taxi"]') }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

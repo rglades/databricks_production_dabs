@@ -1,10 +1,11 @@
-"""Unit tests for nyc_taxi_analytics DAB configuration and common/dab_common modules."""
+"""Unit tests for batch/nyc_taxi DAB configuration and common/dab_common modules."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
+
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT / "common"))
 
 from dab_common.logging import JobLogger
@@ -17,18 +18,20 @@ from dab_common.testing import (
 
 
 def test_databricks_bundle_yaml_structure():
-    bundle_file = REPO_ROOT / "dabs" / "nyc_taxi_analytics" / "databricks.yml"
+    bundle_file = REPO_ROOT / "dabs" / "batch" / "nyc_taxi" / "databricks.yml"
     assert bundle_file.exists()
     config = yaml.safe_load(bundle_file.read_text())
 
-    assert config["bundle"]["name"] == "nyc_taxi_analytics"
+    assert config["bundle"]["name"] == "nyc_taxi"
     assert "dev" in config["targets"]
     assert "prod" in config["targets"]
     assert config["targets"]["dev"]["workspace"]["host"] == "https://dbc-feeaafba-d526.cloud.databricks.com/"
+    assert config["targets"]["dev"]["variables"]["bronze_schema"] == "dev_bronze"
+    assert config["targets"]["prod"]["variables"]["bronze_schema"] == "bronze"
 
 
 def test_numbered_job_tasks_and_environment_config():
-    job_file = REPO_ROOT / "dabs" / "nyc_taxi_analytics" / "resources" / "nyc_taxi_job.yml"
+    job_file = REPO_ROOT / "dabs" / "batch" / "nyc_taxi" / "resources" / "nyc_taxi_job.yml"
     assert job_file.exists()
     job_cfg = yaml.safe_load(job_file.read_text())
 
@@ -61,13 +64,13 @@ def test_common_orchestration_and_logging(capsys):
         init_spark=False,
     )
     assert isinstance(ctx.logger, JobLogger)
-    ctx.logger.banner("Unit Test Banner", {"Table": "workspace.bronze.nyc_taxi_trips"})
+    ctx.logger.banner("Unit Test Banner", {"Table": "workspace.dev_bronze.nyc_taxi_trips"})
     with ctx.logger.step("Validate required columns"):
         validate_required_columns(
             ["tpep_pickup_datetime", "tpep_dropoff_datetime", "trip_distance", "fare_amount", "pickup_zip"],
             ["trip_distance", "fare_amount", "pickup_zip"],
         )
-    meta = build_audit_metadata("dev", "nyc_taxi_analytics", "samples.nyctaxi.trips")
+    meta = build_audit_metadata("dev", "nyc_taxi", "samples.nyctaxi.trips")
     assert meta["_bundle_env"] == "dev"
     assert assert_positive_threshold(10.0, "fare_amount") == 10.0
 

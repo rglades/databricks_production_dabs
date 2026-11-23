@@ -1,6 +1,6 @@
 # Production Databricks Asset Bundles (DABs) — CI/CD & Multi-Agent Blueprint
 
-This repository provides a production-ready template for managing a locked-down Databricks data engineering environment using **Databricks Asset Bundles (DABs)**, **GitHub Actions CI/CD**, shared initialization scripts and modules (`common/`), and an automated **4-Subagent Pull Request Review Skill** compatible across **Antigravity**, **Cursor**, **OpenAI Codex**, and **Claude Code**.
+This repository provides a production-ready template for managing a locked-down Databricks data engineering environment using **Databricks Asset Bundles (DABs)**, **GitHub Actions CI/CD**, shared initialization scripts and modules (`common/`), and an automated **4-Subagent Pull Request Review Skill** compatible across **Antigravity**, **OpenAI Codex**, and **Claude Code**.
 
 ---
 
@@ -22,10 +22,8 @@ databricks_production_dabs/
 │   │           ├── prepare_diff.sh     # Syncs local main with origin/main and computes branch diff
 │   │           └── post_pr_review.sh   # Hides older review comments and posts new PR review via gh CLI
 │   └── templates/
-│       └── pr_description.md           # Standard PR description template (Problem, Solution, Changes, Validation)
-├── .cursor/
-│   └── rules/
-│       └── project-rules.mdc           # Cursor IDE rules bridge pointing to AGENTS.md & pr-review skill
+│       ├── pr_description.md           # Standard PR description template (Problem, Solution, Changes, Validation)
+│       └── code_review.md              # Standard 4-subagent PR code review template (output identically in chat & PR comment)
 ├── .github/
 │   ├── pull_request_template.md        # GitHub PR description template mirror
 │   └── workflows/
@@ -43,17 +41,19 @@ databricks_production_dabs/
 │       └── testing/
 │           └── test_runner.py          # Shared unit test assertions, schema validators, and mock helpers
 ├── dabs/
-│   └── nyc_taxi_analytics/             # Example Spark ETL DAB using public NYC Taxi data (samples.nyctaxi.trips)
-│       ├── databricks.yml              # DAB manifest targeting dev & prod
-│       ├── resources/
-│       │   └── nyc_taxi_job.yml        # Medallion Spark Python ETL job definition
-│       ├── src/
-│       │   ├── 01_ingest_bronze.py     # Task 01: Extract raw trips -> workspace.bronze.nyc_taxi_trips
-│       │   ├── 02_transform_silver.py  # Task 02: Clean & enrich -> workspace.silver.nyc_taxi_trips
-│       │   └── 03_aggregate_gold.py    # Task 03: Aggregate KPIs -> workspace.gold.nyc_taxi_zip_metrics
-│       └── tests/
-│           └── test_taxi_pipeline.py
-├── AGENTS.md                           # Universal agent instructions (Antigravity, Codex, Cursor)
+│   ├── batch/
+│   │   └── nyc_taxi/                   # Example batch Spark ETL DAB using public NYC Taxi data (samples.nyctaxi.trips)
+│   │       ├── databricks.yml          # DAB manifest targeting dev & prod
+│   │       ├── resources/
+│   │       │   └── nyc_taxi_job.yml    # Medallion Spark ETL job definition
+│   │       ├── src/
+│   │       │   ├── 01_ingest_bronze.py     # Task 01: Extract raw trips -> bronze.nyc_taxi_trips
+│   │       │   ├── 02_transform_silver.py  # Task 02: Clean & enrich -> silver.nyc_taxi_trips
+│   │       │   └── 03_aggregate_gold.py    # Task 03: Aggregate KPIs -> gold.nyc_taxi_zip_metrics
+│   │       └── tests/
+│   │           └── test_taxi_pipeline.py
+│   └── continuous/                     # Continuous / streaming Databricks Asset Bundles
+├── AGENTS.md                           # Universal agent instructions (Antigravity, Codex)
 ├── CLAUDE.md                           # Claude Code entry point (imports @AGENTS.md)
 └── README.md
 ```
@@ -76,8 +76,8 @@ databricks --profile sandbox auth login
 # Check configured authentication profiles
 databricks auth profiles
 
-# Validate the example NYC Taxi DAB bundle against the dev target
-cd dabs/nyc_taxi_analytics
+# Validate the example NYC Taxi batch DAB bundle against the dev target
+cd dabs/batch/nyc_taxi
 databricks bundle validate --target dev --profile sandbox
 
 # Deploy the DAB bundle to the dev target

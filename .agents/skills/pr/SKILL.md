@@ -88,59 +88,17 @@ Spawn **4 parallel subagents** (using `invoke_subagent` with `TypeName: "researc
 
 ---
 
-### Step 3: Consolidate into the Required Layout
+### Step 3: Consolidate Using `.agents/templates/code_review.md`
 
-Combine the 4 subagent responses into `/tmp/pr_review_comment.md` using the **exact** Markdown template below (keep the hidden HTML marker `<!-- agy-automated-pr-review -->` on line 1 so future runs can automatically detect and hide older review comments):
+Read [.agents/templates/code_review.md](../../templates/code_review.md) and populate it with the 4 subagent responses into `/tmp/pr_review_comment.md` (keeping the hidden HTML marker `<!-- agy-automated-pr-review -->` on line 1 so future runs can detect and hide older review comments, and stripping the HTML instructional comments from the final rendered output).
 
-```markdown
-<!-- agy-automated-pr-review -->
-### Blockers
-
-1. 🔴 **<Short Title>**: <Description>
-**Why it matters**: <Explanation of why this blocks publishing>
-**Suggested Fix**: <Concrete code or config fix>
-
-*(If no blockers are found, write: `🟢 **None**: No blockers identified in this diff against main.`)*
-
-### Issues
-
-1. **<Short Title>**: <Short Description>
-**Severity**: <🟢 / 🟡 / 🔴>
-**Why it matters**: <Explanation>
-**Suggested Fix**: <Concrete code or config fix>
-
-*(If no issues are found, write: `🟢 **None**: No general issues identified.`)*
-
-### Inefficiencies
-
-1. **<Short Title>**: <Short Description>
-**Severity**: <🟢 / 🟡 / 🔴>
-**Why it matters**: <Explanation of Spark/algorithmic inefficiency>
-**Suggested Fix**: <Concrete optimization>
-
-*(If no inefficiencies are found, write: `🟢 **None**: No Spark or algorithmic inefficiencies identified.`)*
-
-### Security
-
-1. **<Short Title>**: <Short Description>
-**Severity**: <🟢 / 🟡 / 🔴>
-**Why it matters**: <Security/PII/PUI risk explanation>
-**Suggested Fix**: <Concrete remediation>
-
-*(If no security issues are found, write: `🟢 **None**: No secrets, PII/PUI exposure, or security vulnerabilities identified.`)*
-
-### Cost Impact
-
-**Severity**: <🔴 / 🟡 / 🟢>
-**Estimated Cost per Month**: <e.g., $12.40/month or -$35.00/month (savings)>
-**Cost Calculation Formula**: `<Runs/Month> × <Avg Runtime Hours> × (<Nodes> × <DBU/hr> × <$/DBU> + <VM $/hr>) + <Storage Delta GB × $/GB>`
-
-Model Used for Review: Gemini Argon 4
-```
+The rendered file `/tmp/pr_review_comment.md` MUST be used verbatim for **both**:
+1. The GitHub PR comment (via `post_pr_review.sh`), **and**
+2. The chat response shown directly to the user.
 
 ---
 
-### Step 4: Push Branch, Ensure PR Exists (Follow Template), & Post/Replace Review Comment
+### Step 4: Push Branch, Ensure PR Exists (Follow Template), Post Comment, & Output Exact Review in Chat
 
 1. Push the committed branch to `origin` (`git push -u origin HEAD`).
 2. If no open PR exists for the current branch, format the PR body using [.agents/templates/pr_description.md](../../templates/pr_description.md) (`Problem`, `Solution`, `Changes`, `Validation` table) and create it with `gh pr create`.
@@ -149,3 +107,21 @@ Model Used for Review: Gemini Argon 4
 ```bash
 bash .agents/skills/pr/scripts/post_pr_review.sh /tmp/pr_review_comment.md
 ```
+
+4. **Print the exact same rendered code review from `/tmp/pr_review_comment.md` directly in the chat response** so the chat output and GitHub PR comment match 1:1 every single time.
+
+---
+
+### Step 5: Check PR CI Status & Troubleshoot Failing Checks
+
+After pushing the branch and posting the review comment:
+1. Check GitHub Actions / CI status checks on the PR:
+   ```bash
+   gh pr checks --watch || gh pr checks
+   ```
+2. If any check fails (e.g., `unit-tests`, Ruff lint, Pytest, or DAB validation), fetch the failed job logs:
+   ```bash
+   gh run list --branch "$(git rev-parse --abbrev-ref HEAD)" --limit 3
+   gh run view <run_id> --log-failed
+   ```
+3. Summarize the root cause of any failing CI check to the user and offer or apply a fix immediately.
