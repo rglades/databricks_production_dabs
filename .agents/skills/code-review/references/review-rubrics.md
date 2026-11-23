@@ -1,6 +1,6 @@
 # Databricks 4-Subagent PR Review Rubrics & Pricing Reference
 
-Use these criteria and pricing formulas when running the 4 subagents in `.agents/skills/pr/SKILL.md`.
+Use these criteria and pricing formulas when running the 4 subagents in `.agents/skills/code-review/SKILL.md`.
 
 ---
 

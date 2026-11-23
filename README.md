@@ -14,12 +14,15 @@ databricks_production_dabs/
 │   ├── skills/
 │   │   ├── commit/
 │   │   │   └── SKILL.md                # Conventional CI/CD commit skill (perf(), ci(), chore(), feat(), etc.)
+│   │   ├── code-review/
+│   │   │   ├── SKILL.md                # Standalone 4-subagent code review skill (Blockers/Issues, Perf, Security, Cost)
+│   │   │   ├── references/
+│   │   │   │   └── review-rubrics.md   # Stoplight criteria & DBU cost calculation formulas
+│   │   │   └── scripts/
+│   │   │       └── prepare_diff.sh     # Syncs local main with origin/main and computes branch diff
 │   │   └── pr/
-│   │       ├── SKILL.md                # 4-subagent PR skill (invokes `commit` first, then reviews diff vs main)
-│   │       ├── references/
-│   │       │   └── review-rubrics.md   # Stoplight criteria & DBU cost calculation formulas
+│   │       ├── SKILL.md                # PR skill (invokes `commit` + `code-review`, enforces Blocker Gate, posts PR comment)
 │   │       └── scripts/
-│   │           ├── prepare_diff.sh     # Syncs local main with origin/main and computes branch diff
 │   │           └── post_pr_review.sh   # Hides older review comments and posts new PR review via gh CLI
 │   └── templates/
 │       ├── pr_description.md           # Standard PR description template (Problem, Solution, Changes, Validation)
@@ -102,7 +105,8 @@ databricks bundle run nyc_taxi_pipeline_job --target dev --profile sandbox
 
 ---
 
-## 3. Automated Commit (`commit`) & 4-Subagent PR Skill (`pr`)
+## 3. Automated Skills (`commit`, `code-review`, `pr`)
 
 - **`commit` Skill** ([.agents/skills/commit/SKILL.md](.agents/skills/commit/SKILL.md)): Stages and commits changes using Conventional CI/CD commit prefixes (`feat()`, `fix()`, `perf()`, `ci()`, `chore()`, `refactor()`, `test()`, `docs()`, `security()`).
-- **`pr` Skill** ([.agents/skills/pr/SKILL.md](.agents/skills/pr/SKILL.md)): Automatically runs the `commit` skill first, syncs `main`, runs the 4 parallel review subagents (Blockers & Issues, Performance/Inefficiencies, Security, and Cost Impact) against `main...HEAD`, and posts/replaces the PR review comment via `gh`.
+- **`code-review` Skill** ([.agents/skills/code-review/SKILL.md](.agents/skills/code-review/SKILL.md)): Syncs `main`, runs the 4 parallel review subagents (Blockers & Issues, Performance/Inefficiencies, Security, and Cost Impact) against `main...HEAD`, renders `.agents/templates/code_review.md`, and prints the review in chat.
+- **`pr` Skill** ([.agents/skills/pr/SKILL.md](.agents/skills/pr/SKILL.md)): Composes `commit` + `code-review`, enforces the Blocker Gate, pushes and creates/updates the PR, posts/replaces the PR review comment via `gh`, and checks CI status.

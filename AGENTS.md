@@ -14,10 +14,13 @@ databricks_production_dabs/
 │   ├── skills/
 │   │   ├── commit/
 │   │   │   └── SKILL.md                # Conventional CI/CD commit skill (feat(), perf(), ci(), chore(), etc.)
+│   │   ├── code-review/
+│   │   │   ├── SKILL.md                # Standalone 4-subagent code review skill (Blockers/Issues, Perf, Security, Cost)
+│   │   │   ├── references/             # Review rubrics & DBU cost calculation formulas
+│   │   │   └── scripts/                # prepare_diff.sh (syncs main & diffs main...HEAD)
 │   │   └── pr/
-│   │       ├── SKILL.md                # Mandatory PR skill (invokes `commit` first, then 4-subagent PR review)
-│   │       ├── references/             # Review rubrics for Performance, Security, Cost, Blockers
-│   │       └── scripts/                # Helper scripts for git diffing & GitHub PR comment management
+│   │       ├── SKILL.md                # PR skill (invokes `commit` + `code-review`, enforces Blocker Gate, posts PR comment)
+│   │       └── scripts/                # post_pr_review.sh (minimizes old review comments & posts new one via gh)
 │   └── templates/
 │       ├── pr_description.md           # Standard PR description template
 │       └── code_review.md              # Standard 4-subagent PR code review template (identical in chat & PR comment)
@@ -48,31 +51,18 @@ databricks_production_dabs/
 
 ---
 
-## 2. Mandatory Commit & Pull Request Workflow (`commit` & `pr` skills)
+## 2. Mandatory Commit, Code Review, & Pull Request Workflow (`commit`, `code-review`, `pr`)
 
 > **CRITICAL RULE**:
-> - Whenever a user asks to commit changes, execute the **`commit`** skill at `.agents/skills/commit/SKILL.md` using Conventional Commits (`feat()`, `fix()`, `perf()`, `ci()`, `chore()`, `refactor()`, `test()`, `docs()`, `security()`).
-> - Every time a user invokes the **`pr`** skill, asks for a PR review, **OR** asks the agent to push to a PR / create a PR / update a PR, you **MUST** execute the **`pr`** skill located at `.agents/skills/pr/SKILL.md` (which automatically invokes the **`commit`** skill first!).
+> - Whenever a user asks to commit changes, execute **`commit`** at `.agents/skills/commit/SKILL.md` using Conventional Commits (`feat()`, `fix()`, `perf()`, `ci()`, `chore()`, `refactor()`, `test()`, `docs()`, `security()`).
+> - Whenever a user invokes **`code-review`** (`/code-review`), execute `.agents/skills/code-review/SKILL.md` (runs the 4 parallel review subagents against `main...HEAD` and prints `.agents/templates/code_review.md` in chat).
+> - Whenever a user invokes **`pr`** (`/pr`) **OR** asks to push to a PR / create a PR / update a PR, execute `.agents/skills/pr/SKILL.md` (which automatically invokes **`commit`** and **`code-review`** before pushing).
 
 ### When Executing the `pr` Skill:
 0. **Invoke `commit` Skill First**: Commit any pending working tree changes with Conventional CI/CD commit labeling (`perf()`, `ci()`, `chore()`, `feat()`, etc.).
-1. **Format the PR Description**: Always structure the PR body using `.agents/templates/pr_description.md` with four required sections:
-   - **Problem**: Quick summary of what the issue is.
-   - **Solution**: How this code aims to solve that.
-   - **Changes**: List of changes in the code.
-   - **Validation**: A markdown table of runs in Databricks or local runs/tests performed, with hyperlinks where applicable.
-2. **Sync Local `main` Branch**: Ensure local `main` matches remote `origin/main` before diffing (`git fetch origin main:main` or `git fetch origin main`).
-3. **Run the 4-Subagent PR Review**:
-   - Diff **only** against the `main` branch (`git diff main...HEAD`).
-   - Launch **4 parallel subagents**:
-     1. **Blockers & Issues Reviewer** (`Blockers` and `Issues`)
-     2. **Performance Reviewer** (`Inefficiencies` — PySpark plans, shuffle, UDFs, algorithms)
-     3. **Security Reviewer** (`Security` — secrets, PII/PUI, Unity Catalog grants, injection)
-     4. **Cost Impact Reviewer** (`Cost Impact` — monthly DBU/storage estimation and calculation formula)
-   - Aggregate their findings into the strict report layout defined in `.agents/skills/pr/SKILL.md` with `Model Used for Review: Gemini Argon 4`.
-4. **Blocker Gate & Publish Review as a GitHub PR Comment**:
-   - **If any Blockers (🔴) are identified, STOP — do NOT push the branch or create/update the PR.** Display the full formatted review in chat so the blockers can be fixed first.
-   - Only when **zero Blockers** are found: push the branch, create/update the PR using `.agents/templates/pr_description.md`, hide (`minimizeComment`) any previous automated review comment, post the new review comment via `gh` CLI, print the exact same review in chat, and verify GitHub Actions CI checks (`gh pr checks`).
+1. **Invoke `code-review` Skill**: Sync local `main`, diff `main...HEAD`, run the 4 parallel subagents (`Blockers & Issues`, `Spark Performance`, `Security`, `Cost Impact`), and render `/tmp/pr_review_comment.md` using `.agents/templates/code_review.md` (`Model Used for Review: Gemini Argon 4`).
+2. **Blocker Gate**: **If any Blockers (🔴) are identified, STOP — do NOT push the branch or create/update the PR.** Display the full formatted review in chat so the blockers can be fixed first.
+3. **Publish PR & Review Comment**: Only when **zero Blockers** are found: push the branch, create/update the PR using `.agents/templates/pr_description.md`, hide (`minimizeComment`) any previous automated review comment, post the new review comment via `gh` CLI, print the exact same review in chat, and verify GitHub Actions CI checks (`gh pr checks`).
 
 ---
 
