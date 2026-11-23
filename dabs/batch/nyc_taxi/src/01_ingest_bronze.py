@@ -11,15 +11,14 @@ _COMMON_VOLUME_ROOT = "/Volumes/workspace/default/common"
 if Path(_COMMON_VOLUME_ROOT, "dab_common").is_dir() and _COMMON_VOLUME_ROOT not in sys.path:
     sys.path.insert(0, _COMMON_VOLUME_ROOT)
 
-from pyspark.sql import DataFrame
-from pyspark.sql import functions as F
-
 from dab_common.orchestration import (
     build_audit_metadata,
     create_task_context,
     validate_required_columns,
     write_delta_table,
 )
+from pyspark.sql import DataFrame
+from pyspark.sql import functions as F
 
 REQUIRED_COLUMNS = [
     "tpep_pickup_datetime",

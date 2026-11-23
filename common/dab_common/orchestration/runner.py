@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from dab_common.logging.job_logger import JobLogger
@@ -40,7 +40,7 @@ def build_audit_metadata(environment: str, bundle_name: str, source_table: str) 
         "_bundle_env": normalized_env,
         "_bundle_name": bundle_name,
         "_source_table": source_table,
-        "_ingested_at_utc": datetime.now(timezone.utc).isoformat(),
+        "_ingested_at_utc": datetime.now(UTC).isoformat(),
     }
 
 

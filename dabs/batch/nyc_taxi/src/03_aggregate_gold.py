@@ -11,10 +11,9 @@ _COMMON_VOLUME_ROOT = "/Volumes/workspace/default/common"
 if Path(_COMMON_VOLUME_ROOT, "dab_common").is_dir() and _COMMON_VOLUME_ROOT not in sys.path:
     sys.path.insert(0, _COMMON_VOLUME_ROOT)
 
+from dab_common.orchestration import create_task_context, write_delta_table
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
-
-from dab_common.orchestration import create_task_context, write_delta_table
 
 
 def aggregate_silver_to_gold(silver_df: DataFrame) -> DataFrame:
