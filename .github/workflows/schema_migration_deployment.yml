@@ -1,0 +1,106 @@
+name: Schema Migration Deployment
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "schema_migrations/**"
+      - ".github/workflows/schema_migration_deployment.yml"
+  workflow_dispatch:
+    inputs:
+      migration_bundle:
+        description: "Dated migration bundle folder under schema_migrations/ (e.g., 2026_11_23_nyc_taxi_tables)"
+        required: true
+        default: "2026_11_23_nyc_taxi_tables"
+      target_env:
+        description: "Target Databricks environment (dev or prod)"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - prod
+      run_migration:
+        description: "Execute the deployed SQL schema migration job immediately"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  discover-migrations:
+    name: Discover Migration DABs
+    runs-on: ubuntu-latest
+    outputs:
+      migrations: ${{ steps.find.outputs.migrations }}
+      target_env: ${{ steps.resolve_env.outputs.target_env }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve target environment
+        id: resolve_env
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "target_env=${{ github.event.inputs.target_env }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "target_env=prod" >> "$GITHUB_OUTPUT"
+          else
+            echo "target_env=dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Resolve dated migration bundles
+        id: find
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "migrations=[\"${{ github.event.inputs.migration_bundle }}\"]" >> "$GITHUB_OUTPUT"
+          else
+            python3 - << 'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+
+          bundles = sorted(
+              p.parent.name for p in Path("schema_migrations").glob("*/databricks.yml")
+          )
+          print(f"migrations={json.dumps(bundles)}")
+          EOF
+          fi
+
+  deploy-and-run-migration:
+    name: Deploy SQL Migration (${{ matrix.migration }} -> ${{ needs.discover-migrations.outputs.target_env }})
+    needs: discover-migrations
+    if: needs.discover-migrations.outputs.migrations != '[]'
+    runs-on: ubuntu-latest
+    environment: ${{ needs.discover-migrations.outputs.target_env == 'prod' && 'production' || 'development' }}
+    env:
+      TARGET_ENV: ${{ needs.discover-migrations.outputs.target_env }}
+      DATABRICKS_HOST: ${{ needs.discover-migrations.outputs.target_env == 'prod' && (vars.DATABRICKS_PROD_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/') || (vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/') }}
+      DATABRICKS_TOKEN: ${{ needs.discover-migrations.outputs.target_env == 'prod' && secrets.DATABRICKS_PROD_TOKEN || secrets.DATABRICKS_DEV_TOKEN }}
+    strategy:
+      fail-fast: true
+      matrix:
+        migration: ${{ fromJson(needs.discover-migrations.outputs.migrations) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Validate SQL migration bundle (${{ matrix.migration }})
+        working-directory: schema_migrations/${{ matrix.migration }}
+        run: databricks bundle validate --target "${TARGET_ENV}"
+
+      - name: Deploy SQL migration bundle (${{ matrix.migration }})
+        working-directory: schema_migrations/${{ matrix.migration }}
+        run: databricks bundle deploy --target "${TARGET_ENV}"
+
+      - name: Run SQL schema migration job (${{ matrix.migration }})
+        if: github.event_name != 'workflow_dispatch' || inputs.run_migration
+        working-directory: schema_migrations/${{ matrix.migration }}
+        run: |
+          JOB_KEY="$(databricks bundle validate --target "${TARGET_ENV}" --output json | jq -r '.resources.jobs | keys[0]')"
+          echo "Running migration job: ${JOB_KEY} (target=${TARGET_ENV})"
+          databricks bundle run "${JOB_KEY}" --target "${TARGET_ENV}"

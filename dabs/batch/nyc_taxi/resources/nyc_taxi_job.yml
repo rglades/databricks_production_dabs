@@ -1,0 +1,66 @@
+resources:
+  jobs:
+    nyc_taxi_pipeline_job:
+      name: "[${bundle.target}] NYC Taxi Spark ETL Pipeline"
+      description: >-
+        Production PySpark Medallion ETL pipeline (01_ingest_bronze -> 02_transform_silver -> 03_aggregate_gold)
+        ingesting external NYC TLC Yellow Taxi Parquet data over HTTPS into Unity Catalog Volumes and Delta tables.
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+
+      environments:
+        - environment_key: taxi_etl_env
+          spec:
+            environment_version: "4"
+            dependencies:
+              - "--find-links /Volumes/workspace/default/common/pypi"
+              - "pydantic==2.8.2"
+              - "httpx"
+
+      tasks:
+        - task_key: 01_ingest_bronze
+          description: "Download external NYC TLC trip data via HTTPS into UC Volume and write Bronze Delta table"
+          environment_key: taxi_etl_env
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          notebook_task:
+            notebook_path: ../src/01_ingest_bronze.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              source_url: "${var.source_url}"
+              landing_volume_dir: "${var.landing_volume_dir}"
+              bundle_env: "${bundle.target}"
+
+        - task_key: 02_transform_silver
+          description: "Clean, deduplicate, and enrich Bronze taxi trips into Silver Delta table (workspace.silver.nyc_taxi_trips)"
+          depends_on:
+            - task_key: 01_ingest_bronze
+          environment_key: taxi_etl_env
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          notebook_task:
+            notebook_path: ../src/02_transform_silver.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              silver_schema: "${var.silver_schema}"
+              bundle_env: "${bundle.target}"
+
+        - task_key: 03_aggregate_gold
+          description: "Aggregate Silver taxi trips into Gold route & ZIP analytics (workspace.gold.nyc_taxi_zip_metrics)"
+          depends_on:
+            - task_key: 02_transform_silver
+          environment_key: taxi_etl_env
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          notebook_task:
+            notebook_path: ../src/03_aggregate_gold.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              silver_schema: "${var.silver_schema}"
+              gold_schema: "${var.gold_schema}"
+              bundle_env: "${bundle.target}"

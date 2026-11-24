@@ -1,0 +1,55 @@
+resources:
+  jobs:
+    migration_2026_11_23_nyc_taxi_tables_job:
+      name: "[${bundle.target}] Schema Migration - 2026_11_23_nyc_taxi_tables"
+      description: >-
+        Temporary dated SQL migration job establishing Bronze, Silver, and Gold Delta tables
+        and Liquid Clustering definitions for the nyc_taxi bundle.
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+
+      environments:
+        - environment_key: migration_env
+          spec:
+            environment_version: "4"
+
+      tasks:
+        - task_key: 01_create_bronze_nyc_taxi_trips
+          description: "Create Bronze schema and nyc_taxi_trips Delta table"
+          environment_key: migration_env
+          notebook_task:
+            notebook_path: ../sql/01_create_bronze_nyc_taxi_trips.sql
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              silver_schema: "${var.silver_schema}"
+              gold_schema: "${var.gold_schema}"
+
+        - task_key: 02_create_silver_nyc_taxi_trips
+          description: "Create Silver schema and nyc_taxi_trips Delta table with clustering"
+          depends_on:
+            - task_key: 01_create_bronze_nyc_taxi_trips
+          environment_key: migration_env
+          notebook_task:
+            notebook_path: ../sql/02_create_silver_nyc_taxi_trips.sql
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              silver_schema: "${var.silver_schema}"
+              gold_schema: "${var.gold_schema}"
+
+        - task_key: 03_create_gold_nyc_taxi_zip_metrics
+          description: "Create Gold schema and nyc_taxi_zip_metrics Delta table with clustering"
+          depends_on:
+            - task_key: 02_create_silver_nyc_taxi_trips
+          environment_key: migration_env
+          notebook_task:
+            notebook_path: ../sql/03_create_gold_nyc_taxi_zip_metrics.sql
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              silver_schema: "${var.silver_schema}"
+              gold_schema: "${var.gold_schema}"

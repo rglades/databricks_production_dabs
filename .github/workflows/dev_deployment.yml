@@ -1,0 +1,70 @@
+name: Dev DAB Deployment
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "dabs/**"
+      - "common/**"
+      - ".github/workflows/dev_deployment.yml"
+  workflow_dispatch:
+    inputs:
+      bundles:
+        description: 'JSON array of DAB bundle paths under dabs/ (e.g., batch/nyc_taxi) to deploy to dev'
+        required: false
+        default: '["batch/nyc_taxi"]'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-dev-common:
+    name: Deploy Init Scripts & dab_common to Dev Volume
+    runs-on: ubuntu-latest
+    environment: development
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_DEV_TOKEN }}
+      BASE_VOLUME_PATH: ${{ vars.COMMON_VOLUME_PATH || 'dbfs:/Volumes/workspace/default/common' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Upload init scripts and dab_common to Dev Volume
+        run: |
+          databricks fs mkdirs "${BASE_VOLUME_PATH%/}/init_scripts" || true
+          databricks fs mkdirs "${BASE_VOLUME_PATH%/}/dab_common" || true
+          for script in common/init_scripts/*.sh; do
+            databricks fs cp "$script" "${BASE_VOLUME_PATH%/}/init_scripts/$(basename "$script")" --overwrite
+          done
+          databricks fs cp common/dab_common "${BASE_VOLUME_PATH%/}/dab_common" --recursive --overwrite
+
+  deploy-dev-dabs:
+    name: Deploy DABs to Dev (${{ matrix.bundle }})
+    needs: deploy-dev-common
+    runs-on: ubuntu-latest
+    environment: development
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_DEV_HOST || 'https://dbc-feeaafba-d526.cloud.databricks.com/' }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_DEV_TOKEN }}
+    strategy:
+      fail-fast: false
+      matrix:
+        bundle: ${{ fromJson(github.event.inputs.bundles || '["batch/nyc_taxi"]') }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Validate DAB bundle (${{ matrix.bundle }})
+        working-directory: dabs/${{ matrix.bundle }}
+        run: databricks bundle validate --target dev
+
+      - name: Deploy DAB bundle to Dev (${{ matrix.bundle }})
+        working-directory: dabs/${{ matrix.bundle }}
+        run: databricks bundle deploy --target dev
