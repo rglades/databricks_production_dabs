@@ -6,7 +6,7 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any
 
 
@@ -20,7 +20,7 @@ class JobLogger:
 
     @staticmethod
     def _utc_now() -> str:
-        return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     def _emit(self, level: str, message: str) -> None:
         line = f"[{self._utc_now()}] [{level:<5}] [{self.environment.upper()}] [{self.task_name}] {message}"

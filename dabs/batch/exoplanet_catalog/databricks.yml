@@ -1,0 +1,50 @@
+# Databricks Asset Bundle (DAB) — NASA Exoplanet Archive ETL Pipeline
+
+bundle:
+  name: exoplanet_catalog
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: "Target Unity Catalog name"
+    default: "workspace"
+  bronze_schema:
+    description: "Target Bronze schema name"
+    default: "bronze_dev"
+  silver_schema:
+    description: "Target Silver schema name"
+    default: "silver_dev"
+  gold_schema:
+    description: "Target Gold schema name"
+    default: "gold_dev"
+  source_url:
+    description: "External NASA Exoplanet Archive Parquet URL (Hugging Face)"
+    default: "https://huggingface.co/datasets/juliensimon/nasa-exoplanets/resolve/main/data/exoplanets.parquet"
+  landing_volume_dir:
+    description: "Unity Catalog Volume directory for downloaded raw Parquet file"
+    default: "/Volumes/workspace/default/common/landing/exoplanet_catalog"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-feeaafba-d526.cloud.databricks.com/
+    variables:
+      catalog: "workspace"
+      bronze_schema: "bronze_dev"
+      silver_schema: "silver_dev"
+      gold_schema: "gold_dev"
+
+  prod:
+    mode: production
+    workspace:
+      host: https://dbc-feeaafba-d526.cloud.databricks.com/
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: "workspace"
+      bronze_schema: "bronze"
+      silver_schema: "silver"
+      gold_schema: "gold"
