@@ -1,11 +1,11 @@
 # Databricks notebook source
-"""Task 01 — Bronze Spark ETL: Download NASA Exoplanet Archive Parquet via HTTPS into Bronze Delta."""
+"""Task 01 — Bronze Spark ETL: Download NASA Exoplanet Archive data via HTTPS into Bronze Delta."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 # Import shared `dab_common` directly from the Unity Catalog Volume (or local `common/` in unit tests)
 _COMMON_VOLUME_ROOT = "/Volumes/workspace/default/common"
@@ -24,8 +24,10 @@ from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
 DEFAULT_SOURCE_URL = (
-    "https://huggingface.co/datasets/juliensimon/nasa-exoplanets/"
-    "resolve/main/data/exoplanets.parquet"
+    "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?"
+    "query=select+pl_name,hostname,discoverymethod,disc_year,disc_facility,"
+    "pl_orbper,pl_rade,pl_bmasse,pl_eqt,pl_orbsmax,pl_orbeccen,"
+    "st_teff,st_rad,st_mass,sy_dist,sy_vmag+from+pscomppars&format=csv"
 )
 DEFAULT_LANDING_DIR = "/Volumes/workspace/default/common/landing/exoplanet_catalog"
 
@@ -34,10 +36,12 @@ REQUIRED_COLUMNS = [
     "hostname",
     "discoverymethod",
     "disc_year",
+    "disc_facility",
     "pl_orbper",
     "pl_rade",
     "pl_bmasse",
     "pl_eqt",
+    "pl_orbsmax",
     "pl_orbeccen",
     "st_teff",
     "st_rad",
@@ -53,10 +57,22 @@ class BronzeTaskConfig(BaseModel):
     catalog: str = Field(min_length=1)
     bronze_schema: str = Field(min_length=1)
     source_url: str = Field(
-        min_length=1, pattern="^https?://", description="NASA Exoplanet Archive Parquet"
+        min_length=1, pattern=r"^https?://", description="NASA Exoplanet Archive source URL"
     )
     landing_volume_dir: str = Field(min_length=1)
     bundle_env: str = Field(default="dev", pattern="^(dev|staging|prod)$")
+
+
+def _resolve_landing_filename(source_url: str) -> str:
+    """Determine a clean local filename from a URL path or query parameters."""
+    parsed = urlparse(source_url)
+    query_params = parse_qs(parsed.query)
+    fmt = (query_params.get("format", [""])[0] or "").lower()
+    if fmt == "csv" or parsed.path.lower().endswith(".csv"):
+        return "nasa_exoplanets.csv"
+    if parsed.path.lower().endswith(".parquet"):
+        return "nasa_exoplanets.parquet"
+    return Path(parsed.path).name or "nasa_exoplanets.csv"
 
 
 def download_external_dataset(source_url: str, landing_volume_dir: str) -> str:
@@ -64,8 +80,7 @@ def download_external_dataset(source_url: str, landing_volume_dir: str) -> str:
     landing_dir = Path(landing_volume_dir)
     landing_dir.mkdir(parents=True, exist_ok=True)
 
-    filename = Path(urlparse(source_url).path).name or "dataset.parquet"
-    dest_path = landing_dir / filename
+    dest_path = landing_dir / _resolve_landing_filename(source_url)
 
     with httpx.stream("GET", source_url, follow_redirects=True, timeout=120.0) as resp:
         resp.raise_for_status()
@@ -80,12 +95,13 @@ def download_external_dataset(source_url: str, landing_volume_dir: str) -> str:
 
 def normalize_raw_columns(df: DataFrame) -> DataFrame:
     """Cast raw exoplanet columns to proper types and validate schema contract."""
-    # Cast numeric columns with explicit types for downstream consistency
-    df = df.select(
+    validate_required_columns(df.columns, REQUIRED_COLUMNS)
+    return df.select(
         F.col("pl_name").cast("string").alias("pl_name"),
         F.col("hostname").cast("string").alias("hostname"),
         F.col("discoverymethod").cast("string").alias("discoverymethod"),
         F.col("disc_year").cast("int").alias("disc_year"),
+        F.col("disc_facility").cast("string").alias("disc_facility"),
         F.col("pl_orbper").cast("double").alias("pl_orbper"),
         F.col("pl_rade").cast("double").alias("pl_rade"),
         F.col("pl_bmasse").cast("double").alias("pl_bmasse"),
@@ -98,8 +114,6 @@ def normalize_raw_columns(df: DataFrame) -> DataFrame:
         F.col("sy_dist").cast("double").alias("sy_dist"),
         F.col("sy_vmag").cast("double").alias("sy_vmag"),
     )
-    validate_required_columns(df.columns, REQUIRED_COLUMNS)
-    return df
 
 
 def build_bronze_dataframe(raw_df: DataFrame, bundle_env: str, source_url: str) -> DataFrame:
@@ -138,7 +152,7 @@ def main() -> None:
         bundle_env=dbutils.widgets.get("bundle_env"),
     )
 
-    target_bronze_table = f"{cfg.catalog}.{cfg.bronze_schema}.exoplanet_triples"
+    target_bronze_table = f"{cfg.catalog}.{cfg.bronze_schema}.exoplanets"
 
     ctx = create_task_context(
         job_name="exoplanet_catalog_pipeline_job",
@@ -155,14 +169,19 @@ def main() -> None:
         },
     )
 
-    with ctx.logger.step(f"Download external Parquet from {cfg.source_url}"):
-        local_parquet_path = download_external_dataset(cfg.source_url, cfg.landing_volume_dir)
-        ctx.logger.info(f"Landed external dataset at: {local_parquet_path}")
+    with ctx.logger.step(f"Download external dataset from {cfg.source_url}"):
+        local_path = download_external_dataset(cfg.source_url, cfg.landing_volume_dir)
+        ctx.logger.info(f"Landed external dataset at: {local_path}")
 
-    with ctx.logger.step(
-        f"Read landed Parquet {local_parquet_path} and normalize schema"
-    ):
-        raw_df = ctx.spark.read.parquet(local_parquet_path).limit(10000)
+    with ctx.logger.step(f"Read landed dataset {local_path} and normalize schema"):
+        if local_path.lower().endswith(".parquet"):
+            raw_df = ctx.spark.read.parquet(local_path)
+        else:
+            raw_df = (
+                ctx.spark.read.option("header", "true")
+                .option("mode", "PERMISSIVE")
+                .csv(local_path)
+            )
         bronze_df = build_bronze_dataframe(raw_df, cfg.bundle_env, cfg.source_url)
 
     write_delta_table(ctx, bronze_df, target_bronze_table, mode="overwrite", overwrite_schema=True)

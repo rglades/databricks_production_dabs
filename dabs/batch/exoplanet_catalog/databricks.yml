@@ -20,10 +20,10 @@ variables:
     description: "Target Gold schema name"
     default: "gold_dev"
   source_url:
-    description: "External NASA Exoplanet Archive Parquet URL (Hugging Face)"
-    default: "https://huggingface.co/datasets/juliensimon/nasa-exoplanets/resolve/main/data/exoplanets.parquet"
+    description: "Official NASA Exoplanet Archive TAP API CSV URL (pscomppars)"
+    default: "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name,hostname,discoverymethod,disc_year,disc_facility,pl_orbper,pl_rade,pl_bmasse,pl_eqt,pl_orbsmax,pl_orbeccen,st_teff,st_rad,st_mass,sy_dist,sy_vmag+from+pscomppars&format=csv"
   landing_volume_dir:
-    description: "Unity Catalog Volume directory for downloaded raw Parquet file"
+    description: "Unity Catalog Volume directory for downloaded raw dataset"
     default: "/Volumes/workspace/default/common/landing/exoplanet_catalog"
 
 targets:

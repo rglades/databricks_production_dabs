@@ -5,7 +5,7 @@ resources:
       description: >-
         Production PySpark Medallion ETL pipeline (01_ingest_bronze -> 02_transform_silver -> 03_aggregate_gold)
         ingesting NASA Exoplanet Archive data over HTTPS into Unity Catalog Delta tables with planet type
-        classification, habitable zone analysis, and stellar spectral classification using pandas UDFs.
+        classification, habitable zone analysis, and stellar spectral classification using native Spark SQL.
       max_concurrent_runs: 1
       timeout_seconds: 7200
 
@@ -20,7 +20,7 @@ resources:
 
       tasks:
         - task_key: 01_ingest_bronze
-          description: "Download NASA Exoplanet Archive Parquet via HTTPS into UC Volume and write Bronze Delta table"
+          description: "Download NASA Exoplanet Archive CSV via HTTPS into UC Volume and write Bronze Delta table"
           environment_key: exoplanet_etl_env
           max_retries: 2
           min_retry_interval_millis: 30000
@@ -37,7 +37,7 @@ resources:
         - task_key: 02_transform_silver
           description: >-
             Clean, classify, and enrich Bronze exoplanet data into Silver Delta table with planet type classification,
-            habitable zone flagging, and stellar spectral classification (pandas UDFs)
+            habitable zone flagging, and stellar spectral classification using native Spark SQL expressions
           depends_on:
             - task_key: 01_ingest_bronze
           environment_key: exoplanet_etl_env
