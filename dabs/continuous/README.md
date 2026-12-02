@@ -3,7 +3,7 @@
 Place continuous / streaming Databricks Asset Bundles (e.g., Structured Streaming, Auto Loader `continuous` triggers, or always-on Lakeflow Jobs) in subdirectories under `dabs/continuous/<bundle_name>/`.
 
 ## Available Continuous Bundles
-- [`ecommerce_cdc/`](./ecommerce_cdc/README.md): Serverless Lakeflow Spark Declarative Pipeline (`AUTO CDC`) with SCD Type 2 history, Auto Loader ingestion, Gold Materialized Views, and a deterministic E-Commerce Orders CDC event generator.
+- [`ecommerce_cdc/`](./ecommerce_cdc/README.md): Serverless continuous job using Structured Streaming, Auto Loader (`cloudFiles`), `foreachBatch` + atomic SCD Type 2 Delta `MERGE INTO`, Gold KPIs, and a deterministic E-Commerce Orders CDC event generator.
 
 Each bundle should follow the standard structure:
 ```text

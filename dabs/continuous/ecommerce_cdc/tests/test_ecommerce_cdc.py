@@ -1,4 +1,4 @@
-"""Unit tests for continuous/ecommerce_cdc DAB configuration, CDC event generator, and pipeline contracts."""
+"""Unit tests for continuous/ecommerce_cdc DAB configuration, CDC event generator, and foreachBatch contracts."""
 
 import ast
 import json
@@ -32,45 +32,31 @@ def test_databricks_bundle_yaml_structure():
     assert config["bundle"]["name"] == "ecommerce_cdc"
     for var_name in (
         "catalog",
-        "pipeline_schema",
+        "bronze_schema",
+        "silver_schema",
+        "gold_schema",
         "landing_volume_dir",
-        "pipeline_continuous",
+        "checkpoint_base_dir",
         "continuous_job_pause_status",
     ):
         assert var_name in config["variables"]
 
     dev = config["targets"]["dev"]
     assert dev["workspace"]["host"] == "https://dbc-feeaafba-d526.cloud.databricks.com/"
-    assert dev["variables"]["pipeline_schema"] == "ecommerce_cdc_dev"
-    assert dev["variables"]["pipeline_continuous"] is False
+    assert dev["variables"]["bronze_schema"] == "bronze_dev"
+    assert dev["variables"]["silver_schema"] == "silver_dev"
+    assert dev["variables"]["gold_schema"] == "gold_dev"
     assert dev["variables"]["continuous_job_pause_status"] == "PAUSED"
 
     prod = config["targets"]["prod"]
-    assert prod["variables"]["pipeline_schema"] == "ecommerce_cdc"
-    assert prod["variables"]["pipeline_continuous"] is True
+    assert prod["variables"]["bronze_schema"] == "bronze"
+    assert prod["variables"]["silver_schema"] == "silver"
+    assert prod["variables"]["gold_schema"] == "gold"
     assert prod["variables"]["continuous_job_pause_status"] == "UNPAUSED"
 
 
-def test_pipeline_resource_yaml_structure():
-    pipeline_file = BUNDLE_ROOT / "resources" / "ecommerce_cdc_pipeline.yml"
-    assert pipeline_file.exists()
-    cfg = yaml.safe_load(pipeline_file.read_text())
-
-    pipeline = cfg["resources"]["pipelines"]["ecommerce_cdc_pipeline"]
-    assert pipeline["serverless"] is True
-    assert pipeline["catalog"] == "${var.catalog}"
-    assert pipeline["schema"] == "${var.pipeline_schema}"
-    assert pipeline["channel"] == "CURRENT"
-
-    library_paths = [lib["notebook"]["path"] for lib in pipeline["libraries"]]
-    assert library_paths == [
-        "../src/01_bronze_cdc_events.py",
-        "../src/02_silver_orders_scd2.py",
-        "../src/03_gold_order_kpis.py",
-    ]
-    for rel_path in library_paths:
-        resolved = (pipeline_file.parent / rel_path).resolve()
-        assert resolved.exists(), f"Missing pipeline library: {resolved}"
+def test_no_lakeflow_pipeline_resource_present():
+    assert not (BUNDLE_ROOT / "resources" / "ecommerce_cdc_pipeline.yml").exists()
 
 
 def test_jobs_resource_yaml_structure():
@@ -92,8 +78,18 @@ def test_jobs_resource_yaml_structure():
     cont_job = jobs["ecommerce_cdc_continuous_job"]
     assert cont_job["max_concurrent_runs"] == 1
     assert cont_job["continuous"]["pause_status"] == "${var.continuous_job_pause_status}"
-    assert_valid_dab_job_tasks(cont_job, ["01_run_cdc_pipeline"])
-    assert cont_job["tasks"][0]["pipeline_task"]["pipeline_id"] == "${resources.pipelines.ecommerce_cdc_pipeline.id}"
+    assert_valid_dab_job_tasks(
+        cont_job,
+        ["01_ingest_bronze_stream", "02_merge_silver_scd2", "03_aggregate_gold_kpis"],
+    )
+    notebook_paths = [t["notebook_task"]["notebook_path"] for t in cont_job["tasks"]]
+    assert notebook_paths == [
+        "../src/01_bronze_cdc_events.py",
+        "../src/02_silver_orders_scd2.py",
+        "../src/03_gold_order_kpis.py",
+    ]
+    for rel_path in notebook_paths:
+        assert (jobs_file.parent / rel_path).resolve().exists()
 
 
 @pytest.mark.parametrize(
@@ -145,7 +141,7 @@ def test_cdc_validation_rejects_invalid_inputs():
         validate_cdc_events(bad_seq)
 
 
-def test_pipeline_notebooks_parse_as_valid_python_and_declare_expected_tables():
+def test_pipeline_notebooks_parse_as_valid_python_and_use_foreach_batch_merge():
     bronze_src = (SRC_DIR / "01_bronze_cdc_events.py").read_text()
     silver_src = (SRC_DIR / "02_silver_orders_scd2.py").read_text()
     gold_src = (SRC_DIR / "03_gold_order_kpis.py").read_text()
@@ -153,11 +149,16 @@ def test_pipeline_notebooks_parse_as_valid_python_and_declare_expected_tables():
     for source in (bronze_src, silver_src, gold_src):
         ast.parse(source)
 
-    assert "bronze_ecommerce_cdc_events" in bronze_src
     assert "cloudFiles" in bronze_src
-    assert "silver_ecommerce_orders_scd2" in silver_src
-    assert "create_auto_cdc_flow" in silver_src
-    assert "stored_as_scd_type=2" in silver_src
-    assert "gold_orders_current_state" in gold_src
-    assert "gold_order_kpis_by_region" in gold_src
-    assert "gold_order_cdc_audit_summary" in gold_src
+    assert "availableNow=True" in bronze_src
+    assert "ecommerce_cdc_events" in bronze_src
+
+    assert "foreachBatch" in silver_src
+    assert "MERGE INTO" in silver_src
+    assert "delta.enableChangeDataFeed" in silver_src
+    assert "availableNow=True" in silver_src
+    assert "ecommerce_orders_scd2" in silver_src
+
+    assert "ecommerce_orders_current_state" in gold_src
+    assert "ecommerce_order_kpis_by_region" in gold_src
+    assert "ecommerce_order_cdc_audit_summary" in gold_src

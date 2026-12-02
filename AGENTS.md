@@ -73,3 +73,8 @@ databricks_production_dabs/
   - Put reusable orchestration, logging, and testing modules in `common/orchestration/`, `common/logging/`, and `common/testing/`.
   - Put cluster init scripts in `common/init_scripts/init_pypi.sh` and deploy them to `/Volumes/workspace/default/common/init_scripts/` (with wheels in `/Volumes/workspace/default/common/pypi/`) via `.github/workflows/init_script_deployment.yml`.
 - **No Hardcoded Secrets or PII/PUI**: Always use Databricks Secret Scopes (`{{secrets/scope/key}}` or `dbutils.secrets.get(...)`) or GitHub Actions Secrets.
+- **Mandatory DAB Documentation, Tests, & Code Quality**:
+  - **README per DAB**: Every bundle under `dabs/` MUST include a `README.md` explaining in plain language how it works (architecture, jobs/tasks, triggers/continuous behavior, checkpoints/state, deployment/run commands, and verification queries).
+  - **Unit Tests per DAB**: Every bundle MUST include unit tests under `tests/` validating bundle YAML, resource definitions, and core transformation/helper logic.
+  - **Concise, Readable, Accurate, & Efficient Code**: Keep functions focused and avoid redundant shuffles or boilerplate.
+  - **Purposeful Comments for Reviewers & Agents**: Add concise inline comments explaining *why* non-obvious logic, Spark/Delta patterns, or orchestration choices work the way they do—written for both human code reviewers and other AI agents.

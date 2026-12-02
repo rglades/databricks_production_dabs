@@ -22,3 +22,8 @@ When creating or updating a PR description, always populate `.agents/templates/p
 - **Compute Cost Hygiene**:
   - Use Serverless Jobs compute or appropriately sized job clusters with `auto_termination_minutes` (or job cluster ephemeral lifecycle) instead of all-purpose clusters for scheduled pipelines.
   - Set `max_concurrent_runs` and timeout thresholds (`timeout_seconds`) on all production jobs.
+
+## 4. DAB Documentation, Testing, & Readability Standards
+- **Mandatory `README.md` per DAB**: Every bundle under `dabs/` must include a `README.md` explaining how the bundle works in plain language (jobs/tasks, triggers, checkpoints/state, SCD/CDC behavior, deploy/run commands, and verification queries).
+- **Mandatory Unit Tests (`tests/`)**: Every DAB must ship with unit tests covering YAML contracts and core logic.
+- **Code Quality & Comments**: Keep code concise, readable, accurate, and efficient; add purposeful inline comments explaining *why* non-obvious patterns exist so both human reviewers and other AI agents can quickly understand and safely modify the code.
