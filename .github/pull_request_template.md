@@ -10,8 +10,21 @@
 ---
 
 ## Explanation
-<!-- How this new code works, explained simply with a numbered list or bullet points and concrete examples. Keep it short and concise. -->
+<!-- Explain how ALL major features/bundles in main..HEAD work, concisely and clearly:
+1. End-to-End Flow: numbered walkthrough of how each bundle/feature runs.
+2. Key Design Choices: why non-obvious orchestration, triggers, checkpoints, or Spark/Delta patterns work this way.
+3. Concrete Example: short input -> output or before/after table showing the exact behavior. -->
+
+### End-to-End Flow
 1. 
+
+### Key Design Choices
+- 
+
+### Concrete Example
+| Input / Event | Behavior | Output / Table State |
+| :--- | :--- | :--- |
+| `<input>` | `<what happens>` | `<resulting row/state>` |
 
 ---
 

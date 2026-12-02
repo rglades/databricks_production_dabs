@@ -11,7 +11,7 @@
 When creating or updating a PR description, always populate `.agents/templates/pr_description.md` (with `---` section dividers):
 - **Problem**: What we are trying to solve.
 - **Changes**: Bulleted list of code changes and what they do.
-- **Explanation**: Short, concise plain-English explanation of how the new code works (numbered list or bullet points with concrete examples).
+- **Explanation**: Concise plain-English walkthrough covering **all major features/bundles in `main..HEAD`** with: (1) an end-to-end numbered flow, (2) key design choices explaining *why*, and (3) a concrete input → output / before-after example.
 - **Validation**: Highly readable table of evidence that the changes work (Databricks runs with hyperlinks, unit test results, CI checks).
 
 ## 3. PySpark & Databricks Best Practices
