@@ -1,0 +1,55 @@
+resources:
+  jobs:
+    migration_2026_11_25_exoplanet_tables_job:
+      name: "[${bundle.target}] Schema Migration - 2026_11_25_exoplanet_tables"
+      description: >-
+        Temporary dated SQL migration job establishing Bronze, Silver, and Gold Delta tables
+        for the exoplanet_catalog bundle.
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+
+      environments:
+        - environment_key: migration_env
+          spec:
+            environment_version: "4"
+
+      tasks:
+        - task_key: 01_create_bronze_exoplanets
+          description: "Create Bronze schema and exoplanets Delta table"
+          environment_key: migration_env
+          notebook_task:
+            notebook_path: ../sql/01_create_bronze_exoplanets.sql
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              silver_schema: "${var.silver_schema}"
+              gold_schema: "${var.gold_schema}"
+
+        - task_key: 02_create_silver_exoplanets
+          description: "Create Silver schema and exoplanets Delta table"
+          depends_on:
+            - task_key: 01_create_bronze_exoplanets
+          environment_key: migration_env
+          notebook_task:
+            notebook_path: ../sql/02_create_silver_exoplanets.sql
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              silver_schema: "${var.silver_schema}"
+              gold_schema: "${var.gold_schema}"
+
+        - task_key: 03_create_gold_exoplanet_tables
+          description: "Create Gold schema and 6 exoplanet analytics Delta tables"
+          depends_on:
+            - task_key: 02_create_silver_exoplanets
+          environment_key: migration_env
+          notebook_task:
+            notebook_path: ../sql/03_create_gold_exoplanet_tables.sql
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              silver_schema: "${var.silver_schema}"
+              gold_schema: "${var.gold_schema}"

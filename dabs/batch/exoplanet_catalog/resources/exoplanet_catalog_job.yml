@@ -1,0 +1,71 @@
+resources:
+  jobs:
+    exoplanet_catalog_pipeline_job:
+      name: "[${bundle.target}] Exoplanet Catalog Spark ETL Pipeline"
+      description: >-
+        Production PySpark Medallion ETL pipeline (01_ingest_bronze -> 02_transform_silver -> 03_aggregate_gold)
+        ingesting NASA Exoplanet Archive data over HTTPS into Unity Catalog Delta tables with planet type
+        classification, habitable zone analysis, and stellar spectral classification using native Spark SQL.
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+
+      environments:
+        - environment_key: exoplanet_etl_env
+          spec:
+            environment_version: "4"
+            dependencies:
+              - "--find-links /Volumes/workspace/default/common/pypi"
+              - "pydantic==2.8.2"
+              - "httpx"
+
+      tasks:
+        - task_key: 01_ingest_bronze
+          description: "Download NASA Exoplanet Archive CSV via HTTPS into UC Volume and write Bronze Delta table"
+          environment_key: exoplanet_etl_env
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          notebook_task:
+            notebook_path: ../src/01_ingest_bronze.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              source_url: "${var.source_url}"
+              landing_volume_dir: "${var.landing_volume_dir}"
+              bundle_env: "${bundle.target}"
+
+        - task_key: 02_transform_silver
+          description: >-
+            Clean, classify, and enrich Bronze exoplanet data into Silver Delta table with planet type classification,
+            habitable zone flagging, and stellar spectral classification using native Spark SQL expressions
+          depends_on:
+            - task_key: 01_ingest_bronze
+          environment_key: exoplanet_etl_env
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          notebook_task:
+            notebook_path: ../src/02_transform_silver.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              silver_schema: "${var.silver_schema}"
+              bundle_env: "${bundle.target}"
+
+        - task_key: 03_aggregate_gold
+          description: >-
+            Aggregate Silver exoplanet data into Gold tables by discovery method, planet type, stellar class,
+            habitable zone status, and temporal trends
+          depends_on:
+            - task_key: 02_transform_silver
+          environment_key: exoplanet_etl_env
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          notebook_task:
+            notebook_path: ../src/03_aggregate_gold.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              silver_schema: "${var.silver_schema}"
+              gold_schema: "${var.gold_schema}"
+              bundle_env: "${bundle.target}"

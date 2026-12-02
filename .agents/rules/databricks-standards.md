@@ -8,11 +8,11 @@
 - **Diff Target**: Always make sure local `main` is updated from `origin/main` first, and evaluate only the diff against `main` (`git diff main...HEAD`).
 
 ## 2. Pull Request Description Template
-When creating or updating a PR description, always populate `.agents/templates/pr_description.md`:
-- **Problem**: Quick summary of what the issue is.
-- **Solution**: How this code aims to solve that.
-- **Changes**: List of changes in the code.
-- **Validation**: A table of runs in Databricks or local runs or tests performed with hyperlinks where applicable.
+When creating or updating a PR description, always populate `.agents/templates/pr_description.md` (with `---` section dividers):
+- **Problem**: What we are trying to solve.
+- **Changes**: Bulleted list of code changes and what they do.
+- **Explanation**: Concise plain-English walkthrough covering **all major features/bundles in `main..HEAD`** with: (1) an end-to-end numbered flow, (2) key design choices explaining *why*, and (3) a concrete input → output / before-after example.
+- **Validation**: Highly readable table of evidence that the changes work (Databricks runs with hyperlinks, unit test results, CI checks).
 
 ## 3. PySpark & Databricks Best Practices
 - **Avoid Python UDFs**: Prefer native `pyspark.sql.functions` or Pandas vectorized UDFs (`@pandas_udf`) when built-in expressions are insufficient.
@@ -22,3 +22,8 @@ When creating or updating a PR description, always populate `.agents/templates/p
 - **Compute Cost Hygiene**:
   - Use Serverless Jobs compute or appropriately sized job clusters with `auto_termination_minutes` (or job cluster ephemeral lifecycle) instead of all-purpose clusters for scheduled pipelines.
   - Set `max_concurrent_runs` and timeout thresholds (`timeout_seconds`) on all production jobs.
+
+## 4. DAB Documentation, Testing, & Readability Standards
+- **Mandatory `README.md` per DAB**: Every bundle under `dabs/` must include a `README.md` explaining how the bundle works in plain language (jobs/tasks, triggers, checkpoints/state, SCD/CDC behavior, deploy/run commands, and verification queries).
+- **Mandatory Unit Tests (`tests/`)**: Every DAB must ship with unit tests covering YAML contracts and core logic.
+- **Code Quality & Comments**: Keep code concise, readable, accurate, and efficient; add purposeful inline comments explaining *why* non-obvious patterns exist so both human reviewers and other AI agents can quickly understand and safely modify the code.

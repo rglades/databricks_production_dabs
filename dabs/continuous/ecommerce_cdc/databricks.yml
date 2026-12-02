@@ -1,0 +1,53 @@
+bundle:
+  name: ecommerce_cdc
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: "Target Unity Catalog name"
+    default: "workspace"
+  bronze_schema:
+    description: "Target Bronze schema name"
+    default: "bronze_dev"
+  silver_schema:
+    description: "Target Silver schema name"
+    default: "silver_dev"
+  gold_schema:
+    description: "Target Gold schema name"
+    default: "gold_dev"
+  landing_volume_dir:
+    description: "Unity Catalog Volume landing directory for CDC JSON event batches"
+    default: "/Volumes/workspace/default/common/landing/ecommerce_cdc"
+  checkpoint_base_dir:
+    description: "Unity Catalog Volume base directory for Structured Streaming checkpoints"
+    default: "/Volumes/workspace/default/common/checkpoints/ecommerce_cdc"
+  continuous_job_pause_status:
+    description: "Pause status for the continuous orchestration job (PAUSED in dev, UNPAUSED in prod)"
+    default: "PAUSED"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-feeaafba-d526.cloud.databricks.com/
+    variables:
+      catalog: "workspace"
+      bronze_schema: "bronze_dev"
+      silver_schema: "silver_dev"
+      gold_schema: "gold_dev"
+      continuous_job_pause_status: "PAUSED"
+
+  prod:
+    mode: production
+    workspace:
+      host: https://dbc-feeaafba-d526.cloud.databricks.com/
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: "workspace"
+      bronze_schema: "bronze"
+      silver_schema: "silver"
+      gold_schema: "gold"
+      continuous_job_pause_status: "UNPAUSED"

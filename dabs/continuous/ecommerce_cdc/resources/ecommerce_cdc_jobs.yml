@@ -1,0 +1,92 @@
+resources:
+  jobs:
+    ecommerce_cdc_generator_job:
+      name: "[${bundle.target}] E-Commerce CDC Event Generator"
+      description: >-
+        Serverless helper job that writes deterministic JSON CDC event batches (INSERT, UPDATE, DELETE,
+        and out-of-order late events) into a Unity Catalog Volume for Auto Loader + foreachBatch ingestion.
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+
+      environments:
+        - environment_key: ecommerce_cdc_env
+          spec:
+            environment_version: "4"
+            dependencies:
+              - "--find-links /Volumes/workspace/default/common/pypi"
+              - "pydantic==2.8.2"
+
+      tasks:
+        - task_key: 00_generate_cdc_events
+          description: "Generate deterministic CDC JSON batch into Unity Catalog Volume landing directory"
+          environment_key: ecommerce_cdc_env
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          notebook_task:
+            notebook_path: ../src/00_generate_cdc_events.py
+            source: WORKSPACE
+            base_parameters:
+              landing_volume_dir: "${var.landing_volume_dir}"
+              batch_scenario: "initial_load"
+              bundle_env: "${bundle.target}"
+
+    ecommerce_cdc_continuous_job:
+      name: "[${bundle.target}] E-Commerce Orders Continuous CDC Job"
+      description: >-
+        Continuous Structured Streaming + foreachBatch Delta MERGE pipeline (01_ingest_bronze_stream ->
+        02_merge_silver_scd2 -> 03_aggregate_gold_kpis). PAUSED in dev to protect Free Edition quotas;
+        UNPAUSED in prod.
+      max_concurrent_runs: 1
+      continuous:
+        pause_status: "${var.continuous_job_pause_status}"
+
+      environments:
+        - environment_key: ecommerce_cdc_env
+          spec:
+            environment_version: "4"
+            dependencies:
+              - "--find-links /Volumes/workspace/default/common/pypi"
+              - "pydantic==2.8.2"
+
+      tasks:
+        - task_key: 01_ingest_bronze_stream
+          description: "Stream raw CDC JSON batches via Auto Loader (cloudFiles) into Bronze Delta"
+          environment_key: ecommerce_cdc_env
+          notebook_task:
+            notebook_path: ../src/01_bronze_cdc_events.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              landing_volume_dir: "${var.landing_volume_dir}"
+              checkpoint_base_dir: "${var.checkpoint_base_dir}"
+              bundle_env: "${bundle.target}"
+
+        - task_key: 02_merge_silver_scd2
+          description: "Deduplicate CDC micro-batches via foreachBatch and apply atomic SCD Type 2 Delta MERGE INTO"
+          depends_on:
+            - task_key: 01_ingest_bronze_stream
+          environment_key: ecommerce_cdc_env
+          notebook_task:
+            notebook_path: ../src/02_silver_orders_scd2.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              bronze_schema: "${var.bronze_schema}"
+              silver_schema: "${var.silver_schema}"
+              checkpoint_base_dir: "${var.checkpoint_base_dir}"
+              bundle_env: "${bundle.target}"
+
+        - task_key: 03_aggregate_gold_kpis
+          description: "Compute current-state orders, regional KPIs, and CDC audit summary Gold Delta tables"
+          depends_on:
+            - task_key: 02_merge_silver_scd2
+          environment_key: ecommerce_cdc_env
+          notebook_task:
+            notebook_path: ../src/03_gold_order_kpis.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "${var.catalog}"
+              silver_schema: "${var.silver_schema}"
+              gold_schema: "${var.gold_schema}"
+              bundle_env: "${bundle.target}"
