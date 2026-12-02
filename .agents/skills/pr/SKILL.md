@@ -51,7 +51,7 @@ Read and execute [.agents/skills/code-review/SKILL.md](../code-review/SKILL.md) 
 ### Step 3: Push Branch, Create/Update PR, Post Comment, & Print Review in Chat
 
 1. Push the committed branch to `origin` (`git push -u origin HEAD`).
-2. Format the PR body using [.agents/templates/pr_description.md](../../templates/pr_description.md) (`Problem`, `Changes`, `Explanation`, `Validation` table) both when creating a new PR (`gh pr create`) and when updating an existing PR (`gh pr edit`).
+2. Format the PR body using [.agents/templates/pr_description.md](../../templates/pr_description.md) (`Problem`, `Changes`, `Explanation`, `Validation` table) and derive a Conventional Commits PR title summarizing the full `main..HEAD` scope. Update **both** `--title` and `--body-file` when creating a new PR (`gh pr create`) or updating an existing PR (`gh pr edit`).
 3. Run [post_pr_review.sh](./scripts/post_pr_review.sh) to automatically hide any previous `<!-- agy-automated-pr-review -->` comment on the PR and post `/tmp/pr_review_comment.md` as the authenticated GitHub user:
 
 ```bash
