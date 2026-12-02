@@ -1,0 +1,45 @@
+bundle:
+  name: ecommerce_cdc
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: "Target Unity Catalog name"
+    default: "workspace"
+  pipeline_schema:
+    description: "Target Unity Catalog schema for Lakeflow Declarative Pipeline tables"
+    default: "ecommerce_cdc_dev"
+  landing_volume_dir:
+    description: "Unity Catalog Volume landing directory for CDC JSON event batches"
+    default: "/Volumes/workspace/default/common/landing/ecommerce_cdc"
+  pipeline_continuous:
+    description: "Run Lakeflow pipeline in continuous streaming mode (false in dev to protect Free Edition quota)"
+    default: false
+  continuous_job_pause_status:
+    description: "Pause status for the continuous orchestration job (PAUSED in dev, UNPAUSED in prod)"
+    default: "PAUSED"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-feeaafba-d526.cloud.databricks.com/
+    variables:
+      catalog: "workspace"
+      pipeline_schema: "ecommerce_cdc_dev"
+      pipeline_continuous: false
+      continuous_job_pause_status: "PAUSED"
+
+  prod:
+    mode: production
+    workspace:
+      host: https://dbc-feeaafba-d526.cloud.databricks.com/
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: "workspace"
+      pipeline_schema: "ecommerce_cdc"
+      pipeline_continuous: true
+      continuous_job_pause_status: "UNPAUSED"

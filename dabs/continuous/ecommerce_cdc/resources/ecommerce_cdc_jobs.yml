@@ -1,0 +1,46 @@
+resources:
+  jobs:
+    ecommerce_cdc_generator_job:
+      name: "[${bundle.target}] E-Commerce CDC Event Generator"
+      description: >-
+        Serverless helper job that writes deterministic JSON CDC event batches (INSERT, UPDATE, DELETE,
+        and out-of-order late events) into a Unity Catalog Volume for Auto Loader + AUTO CDC ingestion.
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+
+      environments:
+        - environment_key: ecommerce_cdc_env
+          spec:
+            environment_version: "4"
+            dependencies:
+              - "--find-links /Volumes/workspace/default/common/pypi"
+              - "pydantic==2.8.2"
+
+      tasks:
+        - task_key: 00_generate_cdc_events
+          description: "Generate deterministic CDC JSON batch into Unity Catalog Volume landing directory"
+          environment_key: ecommerce_cdc_env
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          notebook_task:
+            notebook_path: ../src/00_generate_cdc_events.py
+            source: WORKSPACE
+            base_parameters:
+              landing_volume_dir: "${var.landing_volume_dir}"
+              batch_scenario: "initial_load"
+              bundle_env: "${bundle.target}"
+
+    ecommerce_cdc_continuous_job:
+      name: "[${bundle.target}] E-Commerce Orders Continuous CDC Job"
+      description: >-
+        Continuous Lakeflow job keeping the E-Commerce Orders AUTO CDC pipeline active (PAUSED in dev
+        to protect Free Edition serverless quotas; UNPAUSED in prod).
+      max_concurrent_runs: 1
+      continuous:
+        pause_status: "${var.continuous_job_pause_status}"
+
+      tasks:
+        - task_key: 01_run_cdc_pipeline
+          description: "Execute the serverless E-Commerce Orders AUTO CDC Lakeflow Declarative Pipeline"
+          pipeline_task:
+            pipeline_id: "${resources.pipelines.ecommerce_cdc_pipeline.id}"
