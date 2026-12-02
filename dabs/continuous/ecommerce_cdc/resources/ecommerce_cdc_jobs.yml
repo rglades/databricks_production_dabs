@@ -83,7 +83,7 @@ resources:
             - task_key: 02_merge_silver_scd2
           environment_key: ecommerce_cdc_env
           notebook_task:
-            notebook_path: ../src/03_aggregate_gold_kpis.py
+            notebook_path: ../src/03_gold_order_kpis.py
             source: WORKSPACE
             base_parameters:
               catalog: "${var.catalog}"
