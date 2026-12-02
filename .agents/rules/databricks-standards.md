@@ -8,11 +8,11 @@
 - **Diff Target**: Always make sure local `main` is updated from `origin/main` first, and evaluate only the diff against `main` (`git diff main...HEAD`).
 
 ## 2. Pull Request Description Template
-When creating or updating a PR description, always populate `.agents/templates/pr_description.md`:
-- **Problem**: Quick summary of what the issue is.
-- **Solution**: How this code aims to solve that.
-- **Changes**: List of changes in the code.
-- **Validation**: A table of runs in Databricks or local runs or tests performed with hyperlinks where applicable.
+When creating or updating a PR description, always populate `.agents/templates/pr_description.md` (with `---` section dividers):
+- **Problem**: What we are trying to solve.
+- **Changes**: Bulleted list of code changes and what they do.
+- **Explanation**: Short, concise plain-English explanation of how the new code works (numbered list or bullet points with concrete examples).
+- **Validation**: Highly readable table of evidence that the changes work (Databricks runs with hyperlinks, unit test results, CI checks).
 
 ## 3. PySpark & Databricks Best Practices
 - **Avoid Python UDFs**: Prefer native `pyspark.sql.functions` or Pandas vectorized UDFs (`@pandas_udf`) when built-in expressions are insufficient.

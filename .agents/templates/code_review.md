@@ -69,4 +69,8 @@ Monthly Databricks compute (DBU + VM) and storage cost delta:
 **Estimated Cost per Month**: <e.g., ~$0.55/month or -$35.00/month (savings)>
 **Cost Calculation Formula**: `<explicit formula showing Runs/Month × Avg Runtime Hours × Compute Rate + Storage Delta>`
 
+| Component / Job | Target | Cadence (Runs/Mo) | Avg Runtime | Compute Rate | Est. Monthly Cost | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `<job_or_storage>` | `dev` / `prod` | `<runs>` | `<mins>` | `<rate>` | `<$X.XX/mo>` | `<brief note>` |
+
 Model Used for Review: Gemini Argon 4

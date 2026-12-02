@@ -47,7 +47,7 @@ Spawn **4 parallel subagents** (using `invoke_subagent` with `TypeName: "researc
    - Outputs `### Security` (🟢/🟡/🔴).
 4. **Cost Impact Reviewer** (`Role: "Databricks Cost Impact Reviewer"`):
    - Estimates monthly Databricks DBU/VM/storage delta (`🔴 $100+/mo`, `🟡 $25–$100/mo`, `🟢 <$25/mo` including `$0` and savings).
-   - Outputs `### Cost Impact` with `Severity`, `Estimated Cost per Month`, and `Cost Calculation Formula`.
+   - Outputs `### Cost Impact` with `Severity`, `Estimated Cost per Month`, `Cost Calculation Formula`, and a markdown cost breakdown table matching `.agents/templates/code_review.md`.
 
 ---
 
