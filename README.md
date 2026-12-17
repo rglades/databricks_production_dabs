@@ -266,3 +266,9 @@ databricks bundle run nyc_taxi_pipeline_job --target dev --profile sandbox
 Other ready-to-run bundles:
 - **NASA Exoplanet Catalog (Batch)**: [`dabs/batch/exoplanet_catalog/README.md`](dabs/batch/exoplanet_catalog/README.md)
 - **E-Commerce Orders CDC (Continuous)**: [`dabs/continuous/ecommerce_cdc/README.md`](dabs/continuous/ecommerce_cdc/README.md)
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
