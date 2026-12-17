@@ -1,112 +1,268 @@
-# Production Databricks Asset Bundles (DABs) — CI/CD & Multi-Agent Blueprint
+# Production Databricks Asset Bundles (DABs)
 
-This repository provides a production-ready template for managing a locked-down Databricks data engineering environment using **Databricks Asset Bundles (DABs)**, **GitHub Actions CI/CD**, shared initialization scripts and modules (`common/`), and an automated **4-Subagent Pull Request Review Skill** compatible across **Antigravity**, **OpenAI Codex**, and **Claude Code**.
+> **A production blueprint for Databricks Asset Bundles, Unity Catalog, GitHub Actions CI/CD, and a multi-agent engineering workflow compatible with Antigravity, OpenAI Codex, and Claude Code.**
+
+[![Databricks DABs](https://img.shields.io/badge/Databricks-Asset%20Bundles-FF3621?style=flat-square&logo=databricks&logoColor=white)](https://docs.databricks.com/en/dev-tools/bundles/index.html)
+[![PySpark & Delta Lake](https://img.shields.io/badge/PySpark-Delta%20Lake-00ADD8?style=flat-square&logo=apachespark&logoColor=white)](https://delta.io/)
+[![Unity Catalog](https://img.shields.io/badge/Unity-Catalog-1B3139?style=flat-square)](https://www.databricks.com/product/unity-catalog)
+[![GitHub Actions CI/CD](https://img.shields.io/badge/GitHub%20Actions-CI%2FCD-2088FF?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows/)
+[![Ruff & Pytest](https://img.shields.io/badge/Tested-Ruff%20%2B%20Pytest-4B8BBE?style=flat-square&logo=pytest&logoColor=white)](pyproject.toml)
+[![Multi-Agent Ready](https://img.shields.io/badge/AI%20Agents-Antigravity%20%7C%20Codex%20%7C%20Claude-6E56CF?style=flat-square)](AGENTS.md)
+
+[Architecture](#1-end-to-end-architecture) · [What's Inside](#2-whats-inside--at-a-glance) · [Pipelines & DABs](#3-data-pipelines--workflows) · [CI/CD Workflows](#4-cicd-automation-github-actions) · [Agentic Workflow](#5-agentic-engineering-workflow) · [Shared Platform](#6-shared-platform-common) · [Quickstart](#7-quickstart)
 
 ---
 
-## 1. Repository Structure
+## 1. End-to-End Architecture
+
+This repository connects **local AI-assisted development**, **automated GitHub Actions CI/CD**, and **Databricks Serverless / Unity Catalog execution** into a single cohesive lifecycle:
+
+```mermaid
+flowchart LR
+    subgraph Authoring["1. Authoring & AI Agents"]
+        Dev["Developer + AI Agent (AGENTS.md / CLAUDE.md)"]
+        Commit["/commit (Conventional Commits + Safety Check)"]
+        Review["/code-review (4 Parallel Subagents)"]
+        Gate{"Blocker Gate (Zero Red Blockers?)"}
+        PR["/pr (Push + PR Template + Bot Review Comment)"]
+
+        Dev --> Commit --> Review --> Gate
+        Gate -- "Pass" --> PR
+        Gate -- "Blocked" --> Dev
+    end
+
+    subgraph CICD["2. GitHub Actions CI/CD"]
+        CI["ci_tests.yml (Ruff + Pytest)"]
+        InitWF["init_script_deployment.yml"]
+        MigWF["schema_migration_deployment.yml"]
+        DevWF["dev_deployment.yml (develop)"]
+        ProdWF["prod_deployment.yml (tag v*)"]
+    end
+
+    subgraph Databricks["3. Databricks Workspace & Unity Catalog"]
+        Volume["UC Volume (/Volumes/workspace/default/common)"]
+        Jobs["Serverless Jobs (Batch, Continuous CDC, SQL Migrations)"]
+        Delta["Delta Lake (bronze -> silver -> gold)"]
+
+        Volume --> Jobs --> Delta
+    end
+
+    PR --> CI
+    PR --> InitWF
+    PR --> MigWF
+    PR --> DevWF
+    PR --> ProdWF
+
+    InitWF --> Volume
+    MigWF --> Jobs
+    DevWF --> Jobs
+    ProdWF --> Jobs
+```
+
+---
+
+## 2. What's Inside — At a Glance
+
+| Component | Path | Purpose | Key Pattern |
+| :--- | :--- | :--- | :--- |
+| **NYC Taxi Batch ETL** | [`dabs/batch/nyc_taxi`](dabs/batch/nyc_taxi/) | Medallion pipeline over `samples.nyctaxi.trips` | 3-task chained job (`01_ingest_bronze` → `02_transform_silver` → `03_aggregate_gold`) |
+| **Exoplanet Catalog ETL** | [`dabs/batch/exoplanet_catalog`](dabs/batch/exoplanet_catalog/README.md) | Ingests NASA Exoplanet Archive TAP API CSV into 6 Gold tables | HTTPS → UC Volume landing → native Spark SQL enrichment |
+| **E-Commerce Continuous CDC** | [`dabs/continuous/ecommerce_cdc`](dabs/continuous/ecommerce_cdc/README.md) | Streaming CDC with Auto Loader + atomic SCD Type 2 `MERGE INTO` | `cloudFiles` + `availableNow=True` + `foreachBatch` + Delta CDF |
+| **Schema Migrations** | [`schema_migrations`](schema_migrations/) | Dated SQL-only DDL DABs decoupled from ETL deployments | Separate CI/CD lifecycle (`2026_11_23_nyc_taxi_tables`, `2026_11_25_exoplanet_tables`) |
+| **Shared Platform** | [`common`](common/) | Reusable `dab_common` library + wheel-first cluster init script | `logging`, `orchestration`, `testing`, and offline-first `init_pypi.sh` |
+| **GitHub Actions CI/CD** | [`.github/workflows`](.github/workflows/) | Linting, unit testing, UC Volume uploads, and multi-env DAB deploys | PR checks, `develop` → Dev, `v*` tags → Prod |
+| **Agentic Engineering** | [`.agents`](.agents/) · [`AGENTS.md`](AGENTS.md) | Rules, skills, rubrics, and templates for AI coding agents | `/commit`, 4-subagent `/code-review`, Blocker Gate, `/pr` |
+
+<details>
+<summary><strong>Expand Full Repository Tree</strong></summary>
 
 ```text
 databricks_production_dabs/
 ├── .agents/
 │   ├── rules/
-│   │   └── databricks-standards.md     # Always-on Databricks, commit, & PR enforcement rules
+│   │   └── databricks-standards.md         # PySpark, Unity Catalog, DAB, & workflow rules
 │   ├── skills/
-│   │   ├── commit/
-│   │   │   └── SKILL.md                # Conventional CI/CD commit skill (perf(), ci(), chore(), feat(), etc.)
+│   │   ├── commit/SKILL.md                 # Conventional Commits + pre-commit safety check
 │   │   ├── code-review/
-│   │   │   ├── SKILL.md                # Standalone 4-subagent code review skill (Blockers/Issues, Perf, Security, Cost)
-│   │   │   ├── references/
-│   │   │   │   └── review-rubrics.md   # Stoplight criteria & DBU cost calculation formulas
-│   │   │   └── scripts/
-│   │   │       └── prepare_diff.sh     # Syncs local main with origin/main and computes branch diff
+│   │   │   ├── SKILL.md                    # 4-subagent parallel review against main...HEAD
+│   │   │   ├── references/review-rubrics.md
+│   │   │   └── scripts/prepare_diff.sh
 │   │   └── pr/
-│   │       ├── SKILL.md                # PR skill (invokes `commit` + `code-review`, enforces Blocker Gate, posts PR comment)
-│   │       └── scripts/
-│   │           └── post_pr_review.sh   # Hides older review comments and posts new PR review via gh CLI
+│   │       ├── SKILL.md                    # Orchestrates commit -> code-review -> Blocker Gate -> PR
+│   │       └── scripts/post_pr_review.sh   # Minimizes old bot comments & posts 1:1 review
 │   └── templates/
-│       ├── pr_description.md           # Standard PR description template (Problem, Solution, Changes, Validation)
-│       └── code_review.md              # Standard 4-subagent PR code review template (output identically in chat & PR comment)
+│       ├── code_review.md                  # Stoplight + DBU cost table review template
+│       └── pr_description.md               # Problem / Changes / Explanation / Validation
 ├── .github/
-│   ├── pull_request_template.md        # GitHub PR description template mirror
+│   ├── pull_request_template.md
 │   └── workflows/
-│       ├── ci_tests.yml                    # Runs Ruff lint & Pytest unit tests on pull requests
-│       ├── dev_deployment.yml              # Deploys common/ and DAB bundles to the Dev workspace
-│       ├── prod_deployment.yml             # Tag release (v*) deployment for common/ and DABs to Prod
-│       ├── init_script_deployment.yml      # Validates & deploys common/init_scripts/init_pypi.sh & dab_common to UC Volume
-│       └── schema_migration_deployment.yml # Separate workflow to deploy & run dated SQL DABs in schema_migrations/
+│       ├── ci_tests.yml                    # Ruff lint + Pytest unit tests
+│       ├── dev_deployment.yml              # Deploys common/ + DABs to Dev
+│       ├── prod_deployment.yml             # Tag release (v*) deployment to Prod
+│       ├── init_script_deployment.yml      # Deploys init_pypi.sh + dab_common to UC Volume
+│       └── schema_migration_deployment.yml # Deploys & runs dated SQL migration DABs
 ├── common/
-│   ├── init_scripts/
-│   │   └── init_pypi.sh                # Installs /Volumes/workspace/default/common/pypi/*.whl first, falls back to public PyPI
-│   └── dab_common/                     # Shared Python modules deployed to /Volumes/workspace/default/common/dab_common/
-│       ├── logging/
-│       │   └── job_logger.py           # Clean structured banners, timestamps, and step timers for job output
-│       ├── orchestration/
-│       │   └── runner.py               # TaskContext, Spark session bootstrap, audit metadata, and Delta writer
-│       └── testing/
-│           └── test_runner.py          # Shared unit test assertions, schema validators, and mock helpers
+│   ├── init_scripts/init_pypi.sh           # Volume wheel-first pip config + PyPI fallback
+│   └── dab_common/
+│       ├── logging/job_logger.py           # Structured job banners, timestamps, step timers
+│       ├── orchestration/runner.py         # TaskContext, Spark bootstrap, audit cols, Delta writer
+│       └── testing/test_runner.py          # Shared assertions, schema validators, mock helpers
 ├── dabs/
 │   ├── batch/
-│   │   └── nyc_taxi/                   # Example batch Spark ETL DAB using public NYC Taxi data (samples.nyctaxi.trips)
-│   │       ├── databricks.yml          # DAB manifest targeting dev & prod
-│   │       ├── resources/
-│   │       │   └── nyc_taxi_job.yml    # Medallion Spark ETL job definition
-│   │       ├── src/
-│   │       │   ├── 01_ingest_bronze.py     # Task 01: Extract raw trips -> bronze.nyc_taxi_trips
-│   │       │   ├── 02_transform_silver.py  # Task 02: Clean & enrich -> silver.nyc_taxi_trips
-│   │       │   └── 03_aggregate_gold.py    # Task 03: Aggregate KPIs -> gold.nyc_taxi_zip_metrics
-│   │       └── tests/
-│   │           └── test_taxi_pipeline.py
-│   └── continuous/                     # Continuous / streaming Databricks Asset Bundles
-├── schema_migrations/                  # Temporary dated SQL-only migration DABs (deployed separately from prod_deployment.yml)
-│   └── 2026_11_23_nyc_taxi_tables/     # Dated SQL migration DAB for NYC Taxi tables
-│       ├── databricks.yml              # Targets dev (bronze_dev/silver_dev/gold_dev) & prod (bronze/silver/gold)
-│       ├── resources/
-│       │   └── migration_job.yml       # Serverless SQL notebook job
-│       ├── sql/
-│       │   ├── 01_create_bronze_nyc_taxi_trips.sql
-│       │   ├── 02_create_silver_nyc_taxi_trips.sql
-│       │   └── 03_create_gold_nyc_taxi_zip_metrics.sql
-│       └── tests/
-│           └── test_migration_bundle.py
-├── AGENTS.md                           # Universal agent instructions (Antigravity, Codex)
-├── CLAUDE.md                           # Claude Code entry point (imports @AGENTS.md)
+│   │   ├── nyc_taxi/                       # Batch Medallion DAB (samples.nyctaxi.trips)
+│   │   └── exoplanet_catalog/              # Batch Medallion DAB (NASA Exoplanet TAP API)
+│   └── continuous/
+│       ├── README.md
+│       └── ecommerce_cdc/                  # Streaming Auto Loader + foreachBatch SCD2 CDC DAB
+├── schema_migrations/
+│   ├── 2026_11_23_nyc_taxi_tables/         # SQL DDL DAB for NYC Taxi bronze/silver/gold
+│   └── 2026_11_25_exoplanet_tables/        # SQL DDL DAB for Exoplanet bronze/silver/gold
+├── AGENTS.md                               # Universal agent entry point (Antigravity, Codex)
+├── CLAUDE.md                               # Claude Code entry point (imports @AGENTS.md)
+├── pyproject.toml                          # Ruff & Pytest configuration
 └── README.md
 ```
 
+</details>
+
 ---
 
-## 2. Databricks Workspace & Volume Integration
+## 3. Data Pipelines & Workflows
 
-- **Workspace URL**: `https://dbc-feeaafba-d526.cloud.databricks.com/`
-- **Workspace ID**: `7474660376900239`
-- **Unity Catalog Volume (`/Volumes/workspace/default/common`)**:
-  - `/Volumes/workspace/default/common/init_scripts/init_pypi.sh`: Cluster init script that configures wheel-first resolution.
-  - `/Volumes/workspace/default/common/pypi/*.whl`: Pre-built wheels (`dab_common`, `pydantic`, `httpx`, `rich`, etc.) installed offline before falling back to public PyPI.
+The repository demonstrates two production Databricks pipeline architectures — **Batch Medallion** and **Continuous Streaming CDC** — alongside **Decoupled SQL Schema Migrations**.
 
-### Local Databricks CLI Commands
+```mermaid
+flowchart LR
+    subgraph Batch["Batch Medallion Pattern (nyc_taxi / exoplanet_catalog)"]
+        B1["01_ingest_bronze.py (Source / HTTPS -> Bronze Delta)"]
+        B2["02_transform_silver.py (Clean, Deduplicate, Enrich)"]
+        B3["03_aggregate_gold.py (KPI & Analytics Tables)"]
+        B1 --> B2 --> B3
+    end
+
+    subgraph Streaming["Continuous CDC Pattern (ecommerce_cdc)"]
+        S0["00_generate_cdc_events.py (Simulated JSON CDC)"]
+        SVol["UC Landing Volume"]
+        S1["01_bronze_cdc_events.py (Auto Loader availableNow=True)"]
+        S2["02_silver_orders_scd2.py (foreachBatch SCD2 MERGE + CDF)"]
+        S3["03_gold_order_kpis.py (Current State, Regional KPIs, Audit)"]
+        S0 --> SVol --> S1 --> S2 --> S3
+    end
+```
+
+### Key Architectural Choices
+- **Decoupled Schema Migrations (`schema_migrations/`)**: Table DDL, column definitions, and Liquid Clustering belong in dated SQL-only DABs rather than ad-hoc ETL writes. This keeps schema changes auditable and independently deployable.
+- **Continuous Chained Jobs with `availableNow=True`**: In [`ecommerce_cdc`](dabs/continuous/ecommerce_cdc/README.md), Auto Loader runs with `trigger(availableNow=True)` inside a `continuous` job (`max_concurrent_runs: 1`). Each task processes all new data since its checkpoint and exits cleanly so downstream Silver SCD2 and Gold KPI tasks run in deterministic order—while `dev` defaults to `PAUSED` to protect Serverless quotas.
+- **Mandatory Quality Floor per DAB**: Every bundle ships with a plain-English `README.md` and `tests/` covering both YAML bundle contracts and transformation logic.
+
+---
+
+## 4. CI/CD Automation (GitHub Actions)
+
+Five specialized workflows in [`.github/workflows/`](.github/workflows/) separate fast PR validation, shared platform uploads, SQL schema migrations, and Dev/Prod DAB deployments:
+
+```mermaid
+flowchart TD
+    PR["Pull Request -> main"] --> CI["ci_tests.yml (Ruff + Pytest)"]
+    DevPush["Push -> develop (dabs/**, common/**)"] --> DevDeploy["dev_deployment.yml -> Dev Workspace"]
+    CommonPush["Push -> main/develop (common/**)"] --> InitDeploy["init_script_deployment.yml -> UC Volume"]
+    MigPush["Push -> main/develop (schema_migrations/**)"] --> MigDeploy["schema_migration_deployment.yml -> Validate, Deploy, Run SQL"]
+    TagPush["Push Tag v*"] --> ProdDeploy["prod_deployment.yml -> Prod Workspace"]
+```
+
+### Workflow Reference
+
+| Workflow | Trigger | What It Does | Target Environment |
+| :--- | :--- | :--- | :--- |
+| [`ci_tests.yml`](.github/workflows/ci_tests.yml) | PR to `main`, push to `main` / `develop` | Runs `ruff check` and `pytest -v` across `common/`, `schema_migrations/`, and `dabs/` | GitHub Runner |
+| [`init_script_deployment.yml`](.github/workflows/init_script_deployment.yml) | Push to `common/**` or manual dispatch | Validates bash syntax (`bash -n`), ensures UC Volume exists, uploads `init_pypi.sh` & `dab_common/` | `development` (`develop`) / `production` (`main`) |
+| [`schema_migration_deployment.yml`](.github/workflows/schema_migration_deployment.yml) | Push to `schema_migrations/**` or manual dispatch | Auto-discovers dated SQL DABs, runs `bundle validate`, `bundle deploy`, and `bundle run` | `development` (`develop`) / `production` (`main`) |
+| [`dev_deployment.yml`](.github/workflows/dev_deployment.yml) | Push to `develop` or manual dispatch | Uploads `common/` to Dev Volume, then validates & deploys selected DABs (`--target dev`) | `development` |
+| [`prod_deployment.yml`](.github/workflows/prod_deployment.yml) | Release tag `v*` or manual dispatch | Validates `init_pypi.sh`, uploads `common/` to Prod Volume, validates/deploys DABs (`--target prod`), prints summary | `production` |
+
+### Required GitHub Secrets & Variables
+Configure these in your repository environments (`development` and `production`) before enabling deployments:
+
+| Type | Name | Description |
+| :--- | :--- | :--- |
+| **Secret** | `DATABRICKS_DEV_TOKEN` | Databricks Personal Access Token (or OAuth secret) for Dev |
+| **Secret** | `DATABRICKS_PROD_TOKEN` | Databricks Personal Access Token (or OAuth secret) for Prod |
+| **Variable** | `DATABRICKS_DEV_HOST` | Dev workspace URL (`https://<your-dev-workspace>.cloud.databricks.com/`) |
+| **Variable** | `DATABRICKS_PROD_HOST` | Prod workspace URL (`https://<your-prod-workspace>.cloud.databricks.com/`) |
+| **Variable** | `COMMON_VOLUME_PATH` | Optional override for UC Volume base URI (defaults to `dbfs:/Volumes/workspace/default/common`) |
+
+---
+
+## 5. Agentic Engineering Workflow
+
+This repository treats AI coding agents as first-class collaborators across **Antigravity**, **OpenAI Codex** ([`AGENTS.md`](AGENTS.md)), and **Claude Code** ([`CLAUDE.md`](CLAUDE.md)). Shared rules in [`.agents/rules/databricks-standards.md`](.agents/rules/databricks-standards.md) and composable skills in [`.agents/skills/`](.agents/skills/) enforce consistent commits, automated 4-angle code reviews, and a strict **Blocker Gate** before any PR is published.
+
+```mermaid
+flowchart TD
+    Start["Developer invokes /pr or asks to push PR"] --> S0["Step 0: commit skill (Conventional Commits + Secrets/Wheel Safety Check)"]
+    S0 --> S1["Step 1: code-review skill (prepare_diff.sh syncs main & diffs main...HEAD)"]
+    S1 --> FanOut["Launch 4 Parallel Review Subagents"]
+
+    FanOut --> A1["1. Blockers & Issues Reviewer"]
+    FanOut --> A2["2. Spark Performance Reviewer"]
+    FanOut --> A3["3. Databricks Security Reviewer"]
+    FanOut --> A4["4. Cost Impact Reviewer"]
+
+    A1 & A2 & A3 & A4 --> Render["Render .agents/templates/code_review.md"]
+    Render --> Gate{"Blocker Gate: Any Red Blockers?"}
+
+    Gate -- "Yes (STOP)" --> Block["Print review in chat; DO NOT push or open PR"]
+    Gate -- "No (Green)" --> Push["Step 3: Push branch + Create/Update PR (pr_description.md)"]
+    Push --> Post["post_pr_review.sh (Minimize old bot review + post 1:1 comment)"]
+    Post --> Checks["Step 4: Watch GitHub Actions CI checks (gh pr checks)"]
+```
+
+### The 4 Parallel Review Subagents
+
+| Subagent | Focus Area | Stoplight / Criteria |
+| :--- | :--- | :--- |
+| **Blockers & Issues** | Architecture, DAB YAML validity, CI/CD integrity, schema compatibility | 🔴 Blockers prevent push/PR; 🟢/🟡/🔴 Issues |
+| **Spark Performance** | Execution plans, shuffles, joins, Python UDFs, `.collect()` driver bottlenecks | 🟢 Low · 🟡 Medium · 🔴 High impact |
+| **Databricks Security** | Hardcoded tokens (`dapi...`), PII/PUI leakage, SQL/command injection, unsafe init scripts | 🟢 Low · 🟡 Medium · 🔴 High impact |
+| **Cost Impact** | Monthly Databricks DBU + VM + storage delta with explicit cost formula | 🟢 `<$25/mo` · 🟡 `$25–$100/mo` · 🔴 `$100+/mo` |
+
+---
+
+## 6. Shared Platform (`common/`)
+
+- **[`common/dab_common/`](common/dab_common/)**: Deployed to `/Volumes/workspace/default/common/dab_common/` so notebooks and jobs share standardized:
+  - [`logging/job_logger.py`](common/dab_common/logging/job_logger.py) — Structured banners, UTC timestamps, and step timers.
+  - [`orchestration/runner.py`](common/dab_common/orchestration/runner.py) — `TaskContext`, Spark session bootstrap, audit metadata injection, and Delta writers.
+  - [`testing/test_runner.py`](common/dab_common/testing/test_runner.py) — Shared unit test assertions, schema validators, and mock helpers.
+- **[`common/init_scripts/init_pypi.sh`](common/init_scripts/init_pypi.sh)**: Cluster init script that configures `/etc/pip.conf` to resolve pre-built wheels from `/Volumes/workspace/default/common/pypi/*.whl` offline first, falling back to public PyPI only when needed.
+
+---
+
+## 7. Quickstart
+
+### 1. Run Linting & Unit Tests Locally
 ```bash
-# Re-authenticate anytime using the pre-configured 'sandbox' profile (no --host needed)
-databricks --profile sandbox auth login
+pip install pytest pytest-cov ruff pyyaml
+ruff check common/ schema_migrations/ dabs/
+pytest common/ schema_migrations/ dabs/ -v
+```
 
-# Check configured authentication profiles
+### 2. Authenticate with Databricks CLI
+Replace the host URL with your own workspace URL (and update `databricks.yml` targets to match):
+```bash
+databricks auth login --host https://<your-workspace>.cloud.databricks.com --profile sandbox
 databricks auth profiles
+```
 
-# Validate the example NYC Taxi batch DAB bundle against the dev target
+### 3. Validate, Deploy, & Run a Bundle
+```bash
+# Example: NYC Taxi Batch ETL
 cd dabs/batch/nyc_taxi
 databricks bundle validate --target dev --profile sandbox
-
-# Deploy the DAB bundle to the dev target
 databricks bundle deploy --target dev --profile sandbox
-
-# Run the NYC Taxi pipeline job
 databricks bundle run nyc_taxi_pipeline_job --target dev --profile sandbox
 ```
 
----
-
-## 3. Automated Skills (`commit`, `code-review`, `pr`)
-
-- **`commit` Skill** ([.agents/skills/commit/SKILL.md](.agents/skills/commit/SKILL.md)): Stages and commits changes using Conventional CI/CD commit prefixes (`feat()`, `fix()`, `perf()`, `ci()`, `chore()`, `refactor()`, `test()`, `docs()`, `security()`).
-- **`code-review` Skill** ([.agents/skills/code-review/SKILL.md](.agents/skills/code-review/SKILL.md)): Syncs `main`, runs the 4 parallel review subagents (Blockers & Issues, Performance/Inefficiencies, Security, and Cost Impact) against `main...HEAD`, renders `.agents/templates/code_review.md`, and prints the review in chat.
-- **`pr` Skill** ([.agents/skills/pr/SKILL.md](.agents/skills/pr/SKILL.md)): Composes `commit` + `code-review`, enforces the Blocker Gate, pushes and creates/updates the PR, posts/replaces the PR review comment via `gh`, and checks CI status.
+Other ready-to-run bundles:
+- **NASA Exoplanet Catalog (Batch)**: [`dabs/batch/exoplanet_catalog/README.md`](dabs/batch/exoplanet_catalog/README.md)
+- **E-Commerce Orders CDC (Continuous)**: [`dabs/continuous/ecommerce_cdc/README.md`](dabs/continuous/ecommerce_cdc/README.md)
